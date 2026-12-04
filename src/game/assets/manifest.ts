@@ -47,6 +47,8 @@ export const sounds = {
   'sfx-hit': { path: 'audio/sfx-hit.mp3', notes: [178, 94, 0, 520], beat: .065, gain: .12, wave: 'triangle' },
   'sfx-steam': { path: 'audio/sfx-steam.mp3', notes: [730, 678, 590], beat: .095, gain: .03, wave: 'sine' },
   'sfx-pack': { path: 'audio/sfx-pack.mp3', notes: [330, 440, 660], beat: .1, gain: .06, wave: 'sine' },
+  'sfx-pickup': { path: 'audio/sfx-pickup.mp3', notes: [178, 120], beat: .041, gain: .16, wave: 'triangle' },
+  'sfx-gold-deliver': { path: 'audio/sfx-gold-deliver.mp3', notes: [392, 494, 587, 784], beat: .51, gain: .13, wave: 'sine' },
   'sfx-deliver': { path: 'audio/sfx-deliver.mp3', notes: [390, 495, 580, 780], beat: .115, gain: .055, wave: 'triangle' },
   'sfx-boss-laugh': { path: 'audio/sfx-boss-laugh.mp3', notes: [230, 170, 0, 205, 145, 0, 170, 110], beat: .075, gain: .055, wave: 'triangle' },
 } as const satisfies Record<string, SoundSpec>;

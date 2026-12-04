@@ -17,7 +17,7 @@ export class SnowEffects {
 
   push(event: WorldEvent) {
     if (event.kind === 'grow') { this.squash = 1; return; }
-    if (event.kind !== 'hit' && event.kind !== 'cool' && event.kind !== 'drift' && event.kind !== 'thaw' && event.kind !== 'miss' && event.kind !== 'pack' && event.kind !== 'slip') return;
+    if (event.kind !== 'hit' && event.kind !== 'cool' && event.kind !== 'drift' && event.kind !== 'thaw' && event.kind !== 'miss' && event.kind !== 'pack-done' && event.kind !== 'slip') return;
     this.bursts.push({ event, age: 0 });
     if (event.kind === 'hit' || event.kind === 'cool') {
       const side = event.combo % 2 ? -1 : 1;
@@ -36,7 +36,7 @@ export class SnowEffects {
       const burst = this.bursts[i];
       if (!burst) continue;
       const { kind, at } = burst.event;
-      const duration = kind === 'cool' ? 720 : kind === 'pack' ? 530 : 330;
+      const duration = kind === 'cool' ? 720 : kind === 'pack-done' ? 530 : 330;
       const u = burst.age / duration;
       burst.age += delta;
       if (u >= 1) { this.bursts.splice(i, 1); continue; }
@@ -53,7 +53,7 @@ export class SnowEffects {
           g.fillStyle(0xf4fffc, fade * .42).fillEllipse(at.x + (i - 4) * (5 + u * 7), at.y - 25 - u * (39 + i % 4 * 19), width * 2, width * 1.25);
         }
       } else {
-        const color = kind === 'pack' ? 0xffd48b : 0xeefdf8;
+        const color = kind === 'pack-done' ? 0xffd48b : 0xeefdf8;
         if (kind === 'hit' && burst.age < 110) g.fillStyle(0xffffff, fade * .74).fillCircle(at.x, at.y - 16, 21 + u * 17);
         const size = this.reduced ? 38 : 24 + u * 70;
         g.lineStyle(2, color, fade).strokeEllipse(at.x, at.y, size, size * .45);

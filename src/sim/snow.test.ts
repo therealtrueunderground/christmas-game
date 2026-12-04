@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest';
 import { createWorld, step, type TickInput, type World } from './world';
+import { MOTOR as motor } from './layout';
 
 const idle = { move: { x: 0, y: 0 }, commands: [] } as const;
 const east = { ...idle, move: { x: 1, y: 0 } } as const;
-const motor = { x: 1145, y: 650 };
 
 function take(world: World, count: number, input: TickInput = idle) {
   return Array.from({ length: count }, () => step(world, input)).flat();

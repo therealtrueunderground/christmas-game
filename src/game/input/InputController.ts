@@ -63,7 +63,10 @@ export class InputController {
     return this.gestures.aim && this.toWorld(this.gestures.aim);
   }
 
-  setActionReady(ready: boolean) { this.action.disabled = !ready; }
+  setActionReady(ready: boolean, label = 'Действие') {
+    this.action.disabled = !ready;
+    if (this.action.textContent !== label) this.action.textContent = label;
+  }
 
   destroy() {
     this.lifetime.abort();

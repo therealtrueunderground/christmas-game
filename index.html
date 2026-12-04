@@ -18,7 +18,7 @@
         <div class="menu-paper">
           <p class="kicker">Ночная смена</p>
           <h1>Щелкунчик и&nbsp;фабрика подарков</h1>
-          <p>Остановите мышь снежным комом и упакуйте первый подарок.</p>
+          <p>Лепим снежные комы, сбиваем мышей и выдаём подарки, пока клиенты не разозлились.</p>
           <div class="menu-actions">
             <button id="play" type="button">Начать смену</button>
             <label class="sound-option"><input id="menu-sound" type="checkbox" checked> Со звуком</label>
@@ -27,12 +27,19 @@
       </section>
       <section id="hud" hidden aria-label="Панель смены">
         <div class="hud-row">
-          <div class="order"><strong>Первый подарок</strong><span id="progress" aria-live="polite">Попадания: 0 · Очки: 0</span><span id="motor-status" role="status"></span></div>
+          <div class="order">
+            <strong>Ночная смена</strong>
+            <span id="progress">Подарков: 0 · Очки: 0</span>
+            <span id="integrity" role="status"></span>
+            <span id="motor-status" role="status"></span>
+          </div>
           <div class="hud-actions">
             <button id="sound" type="button" aria-label="Звук" aria-pressed="false">Звук</button>
             <button id="exit" type="button">Меню</button>
           </div>
         </div>
+        <div id="orders" class="order-list" aria-label="Заказы"></div>
+        <div id="edge-alerts" aria-label="Срочное вне экрана"></div>
         <p id="hint" class="hint" role="status"></p>
       </section>
       <div id="touch-controls" hidden>
@@ -42,8 +49,9 @@
       </div>
       <section id="result" class="screen" aria-labelledby="result-title" hidden>
         <div class="menu-paper">
-          <p class="kicker">Заказ выполнен</p>
-          <h2 id="result-title">Подарок готов</h2>
+          <p class="kicker">Фабрика остановилась</p>
+          <h2 id="result-title">Смена закончилась</h2>
+          <p id="result-detail"></p>
           <div class="menu-actions">
             <button id="restart" type="button">Новая смена</button>
             <button id="result-menu" type="button">В меню</button>

@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
-import { FIELD, PACK, SNOW, MAX_CHARGE, canPack, shot, type Point, type World, type WorldEvent } from '../sim/world';
+import { FIELD, PACK, SNOW, MAX_CHARGE, shot, type Point, type World, type WorldEvent } from '../sim/world';
+import { FactoryView } from './FactoryView';
 import { BELT, BENCH, DEN, MOTOR, RAILS, TREE } from '../sim/layout';
 import { SnowEffects } from './SnowEffects';
 import { frameIndex, images, type ImageId } from './assets/manifest';
@@ -16,7 +17,7 @@ export class WorkshopView {
   private readonly line: Phaser.GameObjects.Graphics;
   private readonly heat: Phaser.GameObjects.Graphics;
   private readonly motor: Phaser.GameObjects.Image;
-  private readonly gift: Phaser.GameObjects.Image;
+  private readonly factory: FactoryView;
   private readonly mice: Phaser.GameObjects.Image[];
   private readonly effects: SnowEffects;
   private readonly driftBirth = new Map<number, number>();
@@ -50,10 +51,7 @@ export class WorkshopView {
     this.heat = scene.add.graphics().setDepth(MOTOR.y + 1);
     placed(scene, 'stations', DEN.x, DEN.y, 'mouse-hole');
     placed(scene, 'stations', PACK.x, PACK.y, 'packing-table');
-    placed(scene, 'clients', PACK.x + 110, PACK.y - 26, 'calm');
-    placed(scene, 'toys', BENCH.x + 20, BENCH.y - 26, 'rabbit').setDepth(BENCH.y + 1);
-    placed(scene, 'toys', BENCH.x - 14, BENCH.y - 22, 'locomotive').setDepth(BENCH.y + 1);
-    this.gift = placed(scene, 'toys', PACK.x, PACK.y - 39, 'wrapped-gift').setDepth(PACK.y + 1).setVisible(false);
+    this.factory = new FactoryView(scene, reduced);
     this.mice = world.mice.map((p, i) => placed(scene, 'mice', p.x, p.y, i ? 'saboteur' : 'thief'));
     this.actor = placed(scene, 'nutcracker', world.player.x, world.player.y, 'idle');
     this.snow = scene.add.graphics();
@@ -78,12 +76,11 @@ export class WorkshopView {
       this.mice[i]?.setVisible(!mouse.rest).setPosition(mouse.x, mouse.y).setDepth(mouse.y).setFlipX(mouse.vx < 0)
         .setAngle(mouse.slip && !this.reduced ? (46 - mouse.slip) * 20 * (i ? -1 : 1) : 0).setFrame(frameIndex('mice', art));
     });
-    this.gift.setVisible(world.packed);
+    this.factory.draw(world, this.direction, time, delta);
     this.paintBelt(world);
     this.paintMotor(world, time);
     this.paintGround(world);
     this.line.clear();
-    if (canPack(world)) this.line.lineStyle(3, 0xffd896, .86).strokeEllipse(PACK.x, PACK.y + 5, 156, 48);
     this.snow.clear();
     if (world.charge) {
       const r = world.charge;
@@ -107,7 +104,10 @@ export class WorkshopView {
     this.effects.draw(delta);
   }
 
-  burst(event: WorldEvent) { this.effects.push(event); }
+  burst(event: WorldEvent) {
+    this.effects.push(event);
+    this.factory.event(event);
+  }
 
   private paintBelt(world: World) {
     const g = this.belt.clear();
@@ -128,11 +128,6 @@ export class WorkshopView {
       else if (i > horizontal + 20) g.fillRoundedRect(x - 19, y, 38, 5, 2);
     }
     g.lineStyle(2, 0xd3baa0, .45).strokeCircle(corner.x, corner.y, 16);
-    const parcel = (world.motor.belt + 131) % length;
-    const x = parcel < horizontal ? start.x + parcel : corner.x;
-    const y = parcel < horizontal ? start.y : corner.y + parcel - horizontal;
-    g.fillStyle(0x9c4f55).fillRoundedRect(x - 12, y - 12, 24, 24, 3);
-    g.fillStyle(0xffcf88).fillRect(x - 2, y - 12, 4, 24);
   }
 
   private paintMotor(world: World, time: number) {

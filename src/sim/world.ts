@@ -1,18 +1,20 @@
 import { along, clamp, distance, dot, firstContact, hitShape, magnitude, moved, overlaps, scale, sub, type Point } from './geometry';
-import { DEN, FLOOR, MOTOR, MOUSE_ROUTES, PACK, SNOW, SOLIDS, SPAWN } from './layout';
+import { DEN, FLOOR, MOTOR, MOUSE_ROUTES, SNOW, SOLIDS, SPAWN } from './layout';
 import { createMouse, MOUSE_RADIUS, tickMouse, type Drift, type IceStrip } from './mouse';
+import { createFactory, tickFactory, useStation, type FactoryEvent } from './factory';
+import { finishRaids, interruptRaid, readyRaids, waitingAtTarget, type Raid } from './raids';
 
 export type { Point } from './geometry';
 export { FIELD, PACK, SNOW } from './layout';
 export type Command = { kind: 'begin' | 'cancel' | 'action' } | { kind: 'release'; aim: Point };
 export type TickInput = { move: Point; commands: readonly Command[] };
-export type WorldEvent =
-  | { kind: 'roll' | 'throw' | 'miss' | 'pack' | 'slip' | 'overheat'; at: Point }
+export type WorldEvent = FactoryEvent
+  | { kind: 'roll' | 'throw' | 'miss' | 'slip' | 'overheat'; at: Point }
   | { kind: 'grow' | 'drift' | 'thaw'; at: Point; radius: number }
   | { kind: 'hit' | 'cool'; at: Point; combo: number; points: number; hitstop: number; heading: Point };
 
 type Ball = { id: number; origin: Point; pos: Point; heading: Point; radius: number; speed: number; remaining: number; hit: Set<number>; combo: number };
-type Motor = { mode: 'hot' | 'cooled' | 'normal'; belt: number; cooledAt: number };
+type Motor = { mode: 'hot' | 'cooled' | 'normal'; belt: number; cooledAt: number; sabotage: number; attacking: boolean };
 
 export const TICK_MS = 1000 / 60;
 export const MIN_CHARGE = 13;
@@ -25,17 +27,18 @@ const PLAYER_RADIUS = 24;
 
 export const onSnow = (p: Point) => distance(p, SNOW) <= SNOW.radius;
 
-export function createWorld() {
+export function createWorld(seed = 9001, slots: 1 | 2 = 1) {
   return {
+    ...createFactory(seed, slots),
     player: { ...SPAWN } as Point, mice: MOUSE_ROUTES.map((route, i) => createMouse(i + 1, route)),
     charge: 0, ball: null as Ball | null, ice: [] as IceStrip[], drifts: [] as Drift[],
-    tick: 0, hits: 0, score: 0, packed: false, throwTicks: 0, serial: 0, driftRevision: 0,
-    motor: { mode: 'hot', belt: 0, cooledAt: 0 } as Motor,
+    tick: 0, hits: 0, score: 0, throwTicks: 0, serial: 0, driftRevision: 0,
+    motor: { mode: 'hot', belt: 0, cooledAt: 0, sabotage: 0, attacking: false } as Motor,
+    raid: null as Raid | null, nextRaidAt: 0,
   };
 }
 
 export type World = ReturnType<typeof createWorld>;
-export const canPack = (world: World) => !world.packed && world.hits > 0 && distance(world.player, PACK) <= PACK.reach;
 
 const ballSpeed = (radius: number) => 21 + (radius - MIN_CHARGE) * .19;
 const slowdown = .34;
@@ -152,6 +155,7 @@ function moveBall(world: World, events: WorldEvent[]) {
     mouse.stun = 94; mouse.slip = 0; mouse.pathRevision = -1;
     mouse.vx = ball.heading.x * 11; mouse.vy = ball.heading.y * 11;
     strike(world, ball, 'hit', { x: mouse.x, y: mouse.y }, events);
+    interruptRaid(world, mouse, events);
     if (ball.radius < BIG_CHARGE) { trail(world, ball, at); settle(world, ball, at, events); return; }
   }
   const end = along(ball.pos, delta, limit);
@@ -170,7 +174,7 @@ function moveBall(world: World, events: WorldEvent[]) {
 
 export function step(world: World, input: TickInput): WorldEvent[] {
   const events: WorldEvent[] = [];
-  if (world.packed) return events;
+  if (world.shiftOver) return events;
   world.tick++;
   if (world.throwTicks) world.throwTicks--;
   world.ice = world.ice.filter(ice => ice.expires > world.tick);
@@ -182,6 +186,9 @@ export function step(world: World, input: TickInput): WorldEvent[] {
     if (cooledFor >= 780) { world.motor.mode = 'hot'; events.push({ kind: 'overheat', at: MOTOR }); }
     else { world.motor.mode = cooledFor < 150 ? 'cooled' : 'normal'; world.motor.belt += 2.6; }
   }
+  tickFactory(world, world.motor.mode === 'hot', events);
+  if (world.shiftOver) { world.ball = null; world.charge = 0; return events; }
+  let actionUsed = false;
   for (const command of input.commands) {
     if (command.kind === 'cancel') world.charge = 0;
     if (command.kind === 'begin' && !world.ball && !world.charge && onSnow(world.player)) {
@@ -199,18 +206,18 @@ export function step(world: World, input: TickInput): WorldEvent[] {
         events.push({ kind: 'throw', at: world.player });
       }
     }
-    if (command.kind === 'action' && canPack(world)) {
-      world.packed = true;
-      world.charge = 0;
-      world.ball = null;
-      events.push({ kind: 'pack', at: PACK });
-      return events;
+    if (command.kind === 'action' && !actionUsed) {
+      actionUsed = true;
+      useStation(world, events);
     }
   }
   movePlayer(world, input.move, events);
+  readyRaids(world);
   for (const mouse of world.mice) {
+    if (waitingAtTarget(world, mouse)) continue;
     if (tickMouse(mouse, world.tick, world.ice, world.drifts, world.driftRevision)) events.push({ kind: 'slip', at: { x: mouse.x, y: mouse.y } });
   }
   moveBall(world, events);
+  finishRaids(world, events);
   return events;
 }

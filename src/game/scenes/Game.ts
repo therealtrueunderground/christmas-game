@@ -16,7 +16,7 @@ export class Game extends Phaser.Scene {
 
   create({ audio }: { audio: WorkshopAudio }) {
     this.audio = audio;
-    this.world = createWorld();
+    this.world = createWorld(crypto.getRandomValues(new Uint32Array(1))[0]);
     this.clock = createFrameClock();
     this.view = new WorkshopView(this, this.world);
     const camera = this.cameras.main;
@@ -43,7 +43,10 @@ export class Game extends Phaser.Scene {
           case 'grow': this.audio.cue('sfx-snow-roll', 1.15 - .55 * (event.radius - MIN_CHARGE) / (MAX_CHARGE - MIN_CHARGE)); break;
           case 'roll': this.audio.cue('sfx-snow-roll', 1.2); break;
           case 'throw': this.audio.cue('sfx-throw'); break;
-          case 'pack': this.audio.cue('sfx-pack'); break;
+          case 'pickup': case 'assemble': case 'return-part': this.audio.cue('sfx-pickup'); break;
+          case 'pack-pop': this.audio.cue('sfx-pack', .94 + event.beats * .13); break;
+          case 'deliver': this.audio.cue(event.gold ? 'sfx-gold-deliver' : 'sfx-deliver'); break;
+          case 'expire': this.audio.cue('sfx-hit', .67); break;
         }
       }
       return stop;

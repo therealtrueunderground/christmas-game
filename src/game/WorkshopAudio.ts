@@ -83,10 +83,20 @@ export class WorkshopAudio {
 function synthesize(context: AudioContext, id: SoundId): AudioBuffer {
   const { notes, beat, wave } = sounds[id];
   const frames = Math.max(1, Math.round(beat * context.sampleRate));
+  if (id === 'sfx-gold-deliver') {
+    const chord = context.createBuffer(1, frames, context.sampleRate);
+    const pcm = chord.getChannelData(0);
+    for (let i = 0; i < frames; i++) {
+      const u = i / frames;
+      const gain = Math.min(u * 48, 1) * (1 - u) ** 2;
+      pcm[i] = gain * notes.reduce<number>((sum, frequency) => sum + Math.sin(i * frequency * 2 * Math.PI / context.sampleRate), 0) / notes.length;
+    }
+    return chord;
+  }
   const buffer = context.createBuffer(1, notes.length * frames, context.sampleRate);
   const samples = buffer.getChannelData(0);
   let seed = 83, low = 0;
-  const texture = id === 'sfx-steam' || id === 'sfx-snow-roll';
+  const texture = id === 'sfx-steam' || id === 'sfx-snow-roll' || id === 'sfx-pickup';
   notes.forEach((frequency, note) => {
     if (!frequency) return;
     for (let frame = 0; frame < frames; frame++) {
@@ -99,7 +109,7 @@ function synthesize(context: AudioContext, id: SoundId): AudioBuffer {
         seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
         const noise = seed / 0x80000000 - 1;
         low += (noise - low) * (id === 'sfx-steam' ? .14 : .035);
-        sample = id === 'sfx-steam' ? .70 * (noise - low) + .09 * tone : low * 2.3 + tone * .18;
+        sample = id === 'sfx-steam' ? .70 * (noise - low) + .09 * tone : id === 'sfx-pickup' ? low * 1.6 + tone * .63 : low * 2.3 + tone * .18;
       }
       samples[note * frames + frame] = sample * envelope;
     }

@@ -80,6 +80,41 @@ button:disabled { background: #202b37de; color: #dac7aa; cursor: default; }
 .order { display: grid; line-height: 1.15; gap: .22em; }
 .order strong { font-family: Georgia, serif; font-size: 1.18em; }
 .order span { color: #d7eae4; }
+.order-list { display: flex; flex-wrap: wrap; gap: .4em; margin-top: .45em; }
+.order-card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: .28em .75em;
+  padding: .4em .62em;
+  background: #1d2a37ed;
+  border: 1px solid #ba9669a8;
+  border-radius: 4px;
+  font-size: clamp(11px, 1.25cqw, 18px);
+  color: #fcebd0;
+  --patience: #95d79c;
+}
+.order-card.gold { border-color: #ffdc8f; box-shadow: 0 0 12px #ffcf725c; color: #ffe6aa; }
+.order-window { font-size: .85em; color: #c8dbdc; white-space: nowrap; }
+.order-card.gold .order-window { color: #ffd481; }
+.order-card[data-mood="impatient"] { --patience: #ffc474; }
+.order-card[data-mood="angry"] { --patience: #ff776b; border-color: #ff776b; }
+.order-meter { position: relative; grid-column: 1 / -1; height: .34em; min-height: 4px; background: #101923; border-radius: 4px; overflow: hidden; }
+.order-meter i { position: absolute; inset: 0; transform-origin: left; }
+.order-ghost { background: #fff9ec; }
+.order-bar { background: var(--patience); }
+.edge-alert {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  padding: .24em .55em;
+  border: 1px solid #e09771;
+  border-radius: 4px;
+  background: #452931f0;
+  color: #ffe5bf;
+  font-size: clamp(10px, 1.2cqw, 17px);
+  font-weight: 700;
+}
 .hint { position: absolute; bottom: 2.7%; left: 50%; transform: translateX(-50%); margin: 0; max-width: 62%; text-align: center; }
 #touch-controls { z-index: 2; pointer-events: none; --stick-size: clamp(60px, 10cqw, 120px); }
 .stick {
@@ -107,5 +142,9 @@ button:disabled { background: #202b37de; color: #dac7aa; cursor: default; }
   .hint { max-width: 47%; bottom: 4%; }
   .hud-actions button { min-height: 32px; padding: .45em .65em; }
 }
-@media (pointer: coarse) { .hud-actions button, #play { min-height: 44px; } }
+@media (pointer: coarse) {
+  .hud-actions button, #play { min-height: 44px; }
+  .hint { bottom: 5%; left: 46%; max-width: 42%; }
+  #action { max-width: 29%; }
+}
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto; } }

@@ -65,21 +65,15 @@ test('a miss settles at the edge without hitting a target', () => {
   expect(world.ball).toBeNull();
 });
 
-test('packing is contextual, requires a hit, and completes once until reset', () => {
+test('a snow hit no longer bypasses the order or ends the shift at the packing table', () => {
   const world = createWorld();
   const act = { ...still, commands: [{ kind: 'action' }] } as const;
+  step(world, { ...still, commands: [{ kind: 'begin' }, { kind: 'release', aim }] });
+  ticks(world, 60);
+  expect(world.hits).toBe(1);
+  world.player = { x: 1510, y: 805 };
   expect(step(world, act)).toEqual([]);
-  world.player = { x: 1510, y: 680 };
-  expect(step(world, act)).toEqual([]);
-  const live = createWorld();
-  step(live, { ...still, commands: [{ kind: 'begin' }, { kind: 'release', aim }] });
-  ticks(live, 60);
-  expect(step(live, act)).toEqual([]);
-  ticks(live, 55, { ...still, move: { x: 0, y: 1 } });
-  ticks(live, 206, { ...still, move: east });
-  ticks(live, 28, { ...still, move: { x: 0, y: -1 } });
-  expect(step(live, act).map(e => e.kind)).toEqual(['pack']);
-  expect(live.packed).toBe(true);
-  expect(step(live, act)).toEqual([]);
-  expect(createWorld().packed).toBe(false);
+  expect(world.orders[0]?.stage).toBe('parts');
+  expect(world.delivered).toBe(0);
+  expect(world.shiftOver).toBe(false);
 });

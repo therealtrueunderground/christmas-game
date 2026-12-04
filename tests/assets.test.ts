@@ -29,6 +29,6 @@ test('sheet validation accepts rows and rejects incomplete or fractional frames'
 });
 
 test('audio paths match the handoff exactly', () => {
-  expect(Object.keys(sounds).sort()).toEqual(['bgm-boss', 'bgm-workshop', 'sfx-boss-laugh', 'sfx-deliver', 'sfx-hit', 'sfx-pack', 'sfx-snow-roll', 'sfx-steam', 'sfx-throw']);
+  expect(Object.keys(sounds).sort()).toEqual(['bgm-boss', 'bgm-workshop', 'sfx-boss-laugh', 'sfx-deliver', 'sfx-gold-deliver', 'sfx-hit', 'sfx-pack', 'sfx-pickup', 'sfx-snow-roll', 'sfx-steam', 'sfx-throw']);
   for (const [id, sound] of Object.entries(sounds)) expect(sound.path).toBe(`audio/${id}.mp3`);
 });
