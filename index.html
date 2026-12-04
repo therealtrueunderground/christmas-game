@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#212735">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23212735'/%3E%3Cpath d='M7 14h18v12H7zM5 10h22v5H5z' fill='%23bc5b55'/%3E%3Cpath d='M15 10h3v16h-3z' fill='%23f0c282'/%3E%3C/svg%3E">
+    <title>Щелкунчик и фабрика подарков</title>
+  </head>
+  <body>
+    <main id="stage" aria-label="Щелкунчик и фабрика подарков">
+      <div id="playfield"></div>
+      <section id="loading" class="screen" aria-live="polite">
+        <p id="loading-message">Мастерская готовится к открытию…</p>
+        <button id="retry-load" type="button" hidden>Перезагрузить</button>
+      </section>
+      <section id="menu" class="screen" hidden>
+        <div class="menu-paper">
+          <p class="kicker">Ночная смена</p>
+          <h1>Щелкунчик и&nbsp;фабрика подарков</h1>
+          <p>Остановите мышь снежным комом и упакуйте первый подарок.</p>
+          <div class="menu-actions">
+            <button id="play" type="button">Начать смену</button>
+            <label class="sound-option"><input id="menu-sound" type="checkbox" checked> Со звуком</label>
+          </div>
+        </div>
+      </section>
+      <section id="hud" hidden aria-label="Панель смены">
+        <div class="hud-row">
+          <div class="order"><strong>Первый подарок</strong><span id="progress" aria-live="polite">Попадания: 0</span></div>
+          <div class="hud-actions">
+            <button id="sound" type="button" aria-label="Звук" aria-pressed="false">Звук</button>
+            <button id="exit" type="button">Меню</button>
+          </div>
+        </div>
+        <p id="hint" class="hint" role="status"></p>
+      </section>
+      <div id="touch-controls" hidden>
+        <div id="stick" class="stick" aria-hidden="true"><span id="thumb"></span></div>
+        <span class="aim-label" aria-hidden="true">Прицел и бросок</span>
+        <button id="action" type="button" disabled>Упаковать</button>
+      </div>
+      <section id="result" class="screen" aria-labelledby="result-title" hidden>
+        <div class="menu-paper">
+          <p class="kicker">Заказ выполнен</p>
+          <h2 id="result-title">Подарок готов</h2>
+          <div class="menu-actions">
+            <button id="restart" type="button">Новая смена</button>
+            <button id="result-menu" type="button">В меню</button>
+          </div>
+        </div>
+      </section>
+      <noscript>Для игры необходимо включить JavaScript.</noscript>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

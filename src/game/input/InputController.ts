@@ -1,0 +1,94 @@
+import type Phaser from 'phaser';
+import type { Point, TickInput } from '../../sim/world';
+import { element } from '../dom';
+import { gameplayKeys, Gestures } from './Gestures';
+
+export class InputController {
+  private readonly gestures = new Gestures();
+  private readonly lifetime = new AbortController();
+  private readonly touch = element('touch-controls');
+  private readonly stick = element('stick');
+  private readonly thumb = element('thumb');
+  private readonly action = element<HTMLButtonElement>('action');
+  private readonly canvas: HTMLCanvasElement;
+  private touchMode = navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches;
+
+  constructor(game: Phaser.Game, private readonly camera: Phaser.Cameras.Scene2D.Camera) {
+    this.canvas = game.canvas;
+    const options = { signal: this.lifetime.signal };
+    this.touch.hidden = !this.touchMode;
+    this.canvas.addEventListener('pointerdown', this.aimDown, options);
+    this.canvas.addEventListener('pointermove', this.aimMove, options);
+    this.canvas.addEventListener('pointerup', e => this.gestures.endAim(e.pointerId, this.client(e)), options);
+    this.stick.addEventListener('pointerdown', this.stickDown, options);
+    this.stick.addEventListener('pointermove', e => this.gestures.moveStick(e.pointerId, this.client(e)), options);
+    this.stick.addEventListener('pointerup', e => this.gestures.endStick(e.pointerId), options);
+    for (const target of [this.stick, this.canvas]) {
+      target.addEventListener('pointercancel', this.cancelPointer, options);
+      target.addEventListener('lostpointercapture', this.cancelPointer, options);
+    }
+    this.action.addEventListener('click', () => this.gestures.action(), options);
+    window.addEventListener('keydown', this.keyDown, options);
+    window.addEventListener('keyup', e => this.gestures.key(e.code, false), options);
+    window.addEventListener('blur', () => this.gestures.reset(), options);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.gestures.reset(); }, options);
+  }
+
+  get hasTouch() { return this.touchMode; }
+
+  read(): TickInput {
+    const { x, y } = this.gestures.stickOffset;
+    this.thumb.style.translate = `${x * .56}px ${y * .56}px`;
+    const input = this.gestures.sample();
+    return { move: input.move, commands: input.commands.map(command =>
+      command.kind === 'release' ? { kind: 'release', aim: this.toWorld(command.aim) } : command) };
+  }
+
+  aim(): Point | null {
+    return this.gestures.aim && this.toWorld(this.gestures.aim);
+  }
+
+  setActionReady(ready: boolean) { this.action.disabled = !ready; }
+
+  destroy() {
+    this.lifetime.abort();
+    this.gestures.reset();
+    this.thumb.style.translate = '';
+    this.touch.hidden = true;
+    this.action.disabled = true;
+  }
+
+  private client(e: PointerEvent): Point { return { x: e.clientX, y: e.clientY }; }
+
+  private toWorld(at: Point): Point {
+    const rect = this.canvas.getBoundingClientRect();
+    return this.camera.getWorldPoint((at.x - rect.left) / rect.width * this.canvas.width,
+      (at.y - rect.top) / rect.height * this.canvas.height);
+  }
+
+  private keyDown = (e: KeyboardEvent) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || !gameplayKeys.has(e.code)) return;
+    e.preventDefault();
+    this.gestures.key(e.code, true);
+  };
+
+  private aimDown = (e: PointerEvent) => {
+    if (e.button !== 0) return;
+    if (e.pointerType === 'touch') {
+      this.touchMode = true;
+      this.touch.hidden = false;
+      const rect = this.canvas.getBoundingClientRect();
+      if (e.clientX < rect.left + rect.width / 2) return;
+    }
+    if (this.gestures.startAim(e.pointerId, this.client(e))) this.canvas.setPointerCapture(e.pointerId);
+  };
+
+  private aimMove = (e: PointerEvent) => this.gestures.moveAim(e.pointerId, this.client(e), e.pointerType !== 'touch');
+
+  private stickDown = (e: PointerEvent) => {
+    if (e.button !== 0) return;
+    if (this.gestures.startStick(e.pointerId, this.client(e))) this.stick.setPointerCapture(e.pointerId);
+  };
+
+  private cancelPointer = (e: PointerEvent) => this.gestures.cancel(e.pointerId);
+}
