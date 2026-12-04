@@ -23,7 +23,7 @@ test('movement is normalized, bounded and deterministic across identical input s
 test('short throw sweeps the first mouse and stops without hitting the second', () => {
   const world = createWorld();
   expect(step(world, { ...still, commands: [{ kind: 'begin' }, { kind: 'release', aim }] }).map(e => e.kind)).toEqual(['roll', 'throw']);
-  expect(ticks(world, 60)).toEqual(['hit']);
+  expect(ticks(world, 60).filter(kind => kind === 'hit')).toEqual(['hit']);
   expect(world.hits).toBe(1);
   expect(world.ball).toBeNull();
   expect(world.mice[1]?.stun).toBe(0);
@@ -36,6 +36,9 @@ test('a large ball grows only while moving over snow and pierces both mice', () 
   expect(world.charge).toBe(13);
   ticks(world, 25, { ...still, move: east });
   expect(world.charge).toBeGreaterThanOrEqual(25);
+  const second = world.mice[1];
+  if (!second) throw new Error('Second mouse is missing');
+  Object.assign(second, { x: 990, y: 650, route: [{ x: 990, y: 650 }, { x: 1070, y: 650 }], leg: 1, pathRevision: -1 });
   step(world, { ...still, commands: [{ kind: 'release', aim }] });
   expect(ticks(world, 60).filter(kind => kind === 'hit')).toEqual(['hit', 'hit']);
   expect(world.hits).toBe(2);
@@ -57,7 +60,8 @@ test('a miss settles at the edge without hitting a target', () => {
   const world = createWorld();
   step(world, { ...still, commands: [{ kind: 'begin' }, { kind: 'release', aim: { x: -100, y: 650 } }] });
   const events = Array.from({ length: 60 }, () => step(world, still)).flat();
-  expect(events).toEqual([{ kind: 'miss', at: { x: 13, y: 650 } }]);
+  expect(events.map(e => e.kind)).toEqual(['miss', 'drift']);
+  expect(events[0]?.at).toEqual({ x: 13, y: 650 });
   expect(world.ball).toBeNull();
 });
 
@@ -71,7 +75,9 @@ test('packing is contextual, requires a hit, and completes once until reset', ()
   step(live, { ...still, commands: [{ kind: 'begin' }, { kind: 'release', aim }] });
   ticks(live, 60);
   expect(step(live, act)).toEqual([]);
-  ticks(live, 196, { ...still, move: east });
+  ticks(live, 55, { ...still, move: { x: 0, y: 1 } });
+  ticks(live, 206, { ...still, move: east });
+  ticks(live, 28, { ...still, move: { x: 0, y: -1 } });
   expect(step(live, act).map(e => e.kind)).toEqual(['pack']);
   expect(live.packed).toBe(true);
   expect(step(live, act)).toEqual([]);

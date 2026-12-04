@@ -17,13 +17,28 @@ export class InputController {
     this.canvas = game.canvas;
     const options = { signal: this.lifetime.signal };
     this.touch.hidden = !this.touchMode;
-    this.canvas.addEventListener('pointerdown', this.aimDown, options);
-    this.canvas.addEventListener('pointermove', this.aimMove, options);
-    this.canvas.addEventListener('pointerup', e => this.gestures.endAim(e.pointerId, this.client(e)), options);
+    const aimButton = element<HTMLButtonElement>('touch-aim');
+    const aimTargets: HTMLElement[] = [this.canvas, aimButton];
+    for (const target of aimTargets) {
+      target.addEventListener('pointerdown', this.aimDown, options);
+      target.addEventListener('pointermove', this.aimMove, options);
+      target.addEventListener('pointerup', e => this.gestures.endAim(e.pointerId, this.client(e)), options);
+    }
+    const keyAim = (e: KeyboardEvent, down: boolean) => {
+      if (e.code !== 'Space' && e.code !== 'Enter') return;
+      e.preventDefault();
+      const rect = aimButton.getBoundingClientRect();
+      const there = this.gestures.aim ?? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+      if (down && !e.repeat) this.gestures.startAim(-2, there);
+      else if (!down) this.gestures.endAim(-2, there);
+    };
+    aimButton.addEventListener('keydown', e => keyAim(e, true), options);
+    aimButton.addEventListener('keyup', e => keyAim(e, false), options);
+    aimButton.addEventListener('blur', () => this.gestures.cancel(-2), options);
     this.stick.addEventListener('pointerdown', this.stickDown, options);
     this.stick.addEventListener('pointermove', e => this.gestures.moveStick(e.pointerId, this.client(e)), options);
     this.stick.addEventListener('pointerup', e => this.gestures.endStick(e.pointerId), options);
-    for (const target of [this.stick, this.canvas]) {
+    for (const target of [this.stick, ...aimTargets]) {
       target.addEventListener('pointercancel', this.cancelPointer, options);
       target.addEventListener('lostpointercapture', this.cancelPointer, options);
     }
@@ -69,7 +84,7 @@ export class InputController {
   private keyDown = (e: KeyboardEvent) => {
     if (e.altKey || e.ctrlKey || e.metaKey || !gameplayKeys.has(e.code)) return;
     e.preventDefault();
-    this.gestures.key(e.code, true);
+    if (!e.repeat) this.gestures.key(e.code, true);
   };
 
   private aimDown = (e: PointerEvent) => {
@@ -80,7 +95,8 @@ export class InputController {
       const rect = this.canvas.getBoundingClientRect();
       if (e.clientX < rect.left + rect.width / 2) return;
     }
-    if (this.gestures.startAim(e.pointerId, this.client(e))) this.canvas.setPointerCapture(e.pointerId);
+    const target = e.currentTarget;
+    if (target instanceof HTMLElement && this.gestures.startAim(e.pointerId, this.client(e))) target.setPointerCapture(e.pointerId);
   };
 
   private aimMove = (e: PointerEvent) => this.gestures.moveAim(e.pointerId, this.client(e), e.pointerType !== 'touch');

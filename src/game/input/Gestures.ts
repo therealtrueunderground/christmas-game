@@ -7,8 +7,10 @@ export const gameplayKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 
 
 export class Gestures {
   private readonly keys = new Set<string>();
+  private readonly presses = new Set<string>();
   private commands: Command[] = [];
   private stick: { id: number; origin: Point; delta: Point } | null = null;
+  private begin: Command | null = null;
   private aimId: number | null = null;
   aim: Point | null = null;
 
@@ -17,7 +19,10 @@ export class Gestures {
 
   key(code: string, down: boolean) {
     if (down) {
-      if (code === 'KeyE' && !this.keys.has(code)) this.action();
+      if (!this.keys.has(code)) {
+        if (code === 'KeyE') this.action();
+        else if (gameplayKeys.has(code)) this.presses.add(code);
+      }
       this.keys.add(code);
     } else this.keys.delete(code);
   }
@@ -45,7 +50,8 @@ export class Gestures {
     if (this.aimId !== null || this.stick?.id === id) return false;
     this.aimId = id;
     this.aim = at;
-    this.commands.push({ kind: 'begin' });
+    this.begin = { kind: 'begin' };
+    this.commands.push(this.begin);
     return true;
   }
 
@@ -56,6 +62,7 @@ export class Gestures {
   endAim(id: number, at: Point) {
     if (this.aimId !== id) return;
     this.aimId = null;
+    this.begin = null;
     this.aim = at;
     this.commands.push({ kind: 'release', aim: at });
   }
@@ -65,21 +72,27 @@ export class Gestures {
     if (this.aimId !== id) return;
     this.aimId = null;
     this.aim = null;
-    this.commands = this.commands.filter(c => c.kind !== 'begin' && c.kind !== 'release');
-    this.commands.push({ kind: 'cancel' });
+    const index = this.begin ? this.commands.indexOf(this.begin) : -1;
+    if (index >= 0) this.commands.splice(index, 1);
+    else this.commands.push({ kind: 'cancel' });
+    this.begin = null;
   }
 
   reset() {
     this.keys.clear();
+    this.presses.clear();
     this.stick = null;
     this.aimId = null;
+    this.begin = null;
     this.aim = null;
     this.commands = [{ kind: 'cancel' }];
   }
 
   sample(): TickInput {
-    const has = (a: string, b: string) => Number(this.keys.has(a) || this.keys.has(b));
+    const held = (key: string) => this.keys.has(key) || this.presses.has(key);
+    const has = (a: string, b: string) => Number(held(a) || held(b));
     let move = { x: has('KeyD', 'ArrowRight') - has('KeyA', 'ArrowLeft'), y: has('KeyS', 'ArrowDown') - has('KeyW', 'ArrowUp') };
+    this.presses.clear();
     const { x, y } = this.stickOffset;
     const length = Math.hypot(x, y);
     if (!move.x && !move.y && length > deadzone) {

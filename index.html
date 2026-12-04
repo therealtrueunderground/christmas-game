@@ -27,7 +27,7 @@
       </section>
       <section id="hud" hidden aria-label="Панель смены">
         <div class="hud-row">
-          <div class="order"><strong>Первый подарок</strong><span id="progress" aria-live="polite">Попадания: 0</span></div>
+          <div class="order"><strong>Первый подарок</strong><span id="progress" aria-live="polite">Попадания: 0 · Очки: 0</span><span id="motor-status" role="status"></span></div>
           <div class="hud-actions">
             <button id="sound" type="button" aria-label="Звук" aria-pressed="false">Звук</button>
             <button id="exit" type="button">Меню</button>
@@ -37,7 +37,7 @@
       </section>
       <div id="touch-controls" hidden>
         <div id="stick" class="stick" aria-hidden="true"><span id="thumb"></span></div>
-        <span class="aim-label" aria-hidden="true">Прицел и бросок</span>
+        <button id="touch-aim" type="button" aria-label="Зажми, наведи и отпусти для броска">Бросок</button>
         <button id="action" type="button" disabled>Упаковать</button>
       </div>
       <section id="result" class="screen" aria-labelledby="result-title" hidden>

@@ -1,30 +1,28 @@
 import Phaser from 'phaser';
-import { createWorld, FIELD, step, TICK_MS, type WorldEvent } from '../../sim/world';
-import type { SoundId } from '../assets/manifest';
+import { createWorld, FIELD, MAX_CHARGE, MIN_CHARGE, step } from '../../sim/world';
+import { advanceFrame, createFrameClock } from '../../sim/frameClock';
 import { InputController } from '../input/InputController';
 import type { WorkshopAudio } from '../WorkshopAudio';
 import { WorkshopView } from '../WorkshopView';
-
-const cues = { roll: 'sfx-snow-roll', throw: 'sfx-throw', hit: 'sfx-hit', pack: 'sfx-pack' } as const satisfies Partial<Record<WorldEvent['kind'], SoundId>>;
 
 export class Game extends Phaser.Scene {
   world = createWorld();
   controls!: InputController;
   private view!: WorkshopView;
   private audio!: WorkshopAudio;
-  private accumulator = 0;
+  private clock = createFrameClock();
 
   constructor() { super('Game'); }
 
   create({ audio }: { audio: WorkshopAudio }) {
     this.audio = audio;
     this.world = createWorld();
-    this.accumulator = 0;
+    this.clock = createFrameClock();
     this.view = new WorkshopView(this, this.world);
     const camera = this.cameras.main;
-    camera.setBounds(0, 0, FIELD.width, FIELD.height).centerOn(this.world.player.x, this.world.player.y - 165);
+    camera.setBounds(0, 0, FIELD.width, FIELD.height).centerOn(this.world.player.x, this.world.player.y - 140);
     const lerp = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : .12;
-    camera.startFollow(this.view.actor, false, lerp, lerp, 0, 165);
+    camera.startFollow(this.view.actor, false, lerp, lerp, 0, 140).setDeadzone(200, 120);
     this.controls = new InputController(this.game, camera);
     this.audio.loop('bgm-workshop');
     this.scene.launch('UIOverlay', { activeGame: this, audio });
@@ -35,15 +33,21 @@ export class Game extends Phaser.Scene {
   }
 
   update(time: number, delta: number) {
-    // A background tab must not replay seconds of queued movement when it returns.
-    this.accumulator += Math.min(delta, TICK_MS * 5);
-    while (this.accumulator >= TICK_MS) {
+    advanceFrame(this.clock, delta, () => {
+      let stop = 0;
       for (const event of step(this.world, this.controls.read())) {
         this.view.burst(event);
-        if (event.kind !== 'miss') this.audio.cue(cues[event.kind]);
+        switch (event.kind) {
+          case 'hit': this.audio.cue('sfx-hit', 1 + .17 * Math.min(event.combo - 1, 5)); stop += event.hitstop; break;
+          case 'cool': this.audio.cue('sfx-steam'); stop += event.hitstop; break;
+          case 'grow': this.audio.cue('sfx-snow-roll', 1.15 - .55 * (event.radius - MIN_CHARGE) / (MAX_CHARGE - MIN_CHARGE)); break;
+          case 'roll': this.audio.cue('sfx-snow-roll', 1.2); break;
+          case 'throw': this.audio.cue('sfx-throw'); break;
+          case 'pack': this.audio.cue('sfx-pack'); break;
+        }
       }
-      this.accumulator -= TICK_MS;
-    }
+      return stop;
+    });
     this.view.draw(this.world, this.controls.aim(), time, delta);
   }
 }

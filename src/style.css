@@ -98,7 +98,9 @@ button:disabled { background: #202b37de; color: #dac7aa; cursor: default; }
 .stick span { width: 45%; height: 45%; border-radius: 50%; background: #b1d4ce; border: 2px solid #e2f0db; pointer-events: none; }
 #action { position: absolute; right: 3%; bottom: 4%; pointer-events: auto; min-height: 44px; touch-action: manipulation; }
 #action:disabled { pointer-events: none; }
-.aim-label { position: absolute; right: 3%; bottom: calc(4% + 48px); padding: .22em .5em; border-radius: 4px; background: #21303eea; color: #e0f0e9; font-size: clamp(10px, 1.05cqw, 16px); }
+#touch-aim { position: absolute; right: 3%; bottom: calc(4% + 48px); min-height: 44px; touch-action: none; pointer-events: auto; }
+#motor-status[data-mode="hot"] { color: #ffd0a8; }
+#motor-status[data-mode="cooled"] { color: #a5efff; }
 @container (max-width: 650px) {
   .menu-paper { width: 78%; }
   .screen { padding: 3.5% 5%; }

@@ -1,5 +1,7 @@
 import type Phaser from 'phaser';
-import { FIELD, PACK, SNOW, BIG_CHARGE, canPack, shot, type Point, type World, type WorldEvent } from '../sim/world';
+import { FIELD, PACK, SNOW, MAX_CHARGE, canPack, shot, type Point, type World, type WorldEvent } from '../sim/world';
+import { BELT, BENCH, DEN, MOTOR, RAILS, TREE } from '../sim/layout';
+import { SnowEffects } from './SnowEffects';
 import { frameIndex, images, type ImageId } from './assets/manifest';
 
 function placed(scene: Phaser.Scene, id: ImageId, x: number, y: number, frame?: string) {
@@ -8,12 +10,16 @@ function placed(scene: Phaser.Scene, id: ImageId, x: number, y: number, frame?: 
 
 export class WorkshopView {
   private readonly weather: Phaser.GameObjects.Graphics;
+  private readonly belt: Phaser.GameObjects.Graphics;
+  private readonly ground: Phaser.GameObjects.Graphics;
   private readonly snow: Phaser.GameObjects.Graphics;
   private readonly line: Phaser.GameObjects.Graphics;
-  private readonly effects: Phaser.GameObjects.Graphics;
+  private readonly heat: Phaser.GameObjects.Graphics;
+  private readonly motor: Phaser.GameObjects.Image;
   private readonly gift: Phaser.GameObjects.Image;
   private readonly mice: Phaser.GameObjects.Image[];
-  private readonly bursts: { event: WorldEvent; age: number }[] = [];
+  private readonly effects: SnowEffects;
+  private readonly driftBirth = new Map<number, number>();
   private last: Point;
   private walked = 0;
   private direction = 1;
@@ -24,27 +30,37 @@ export class WorkshopView {
     scene.add.rectangle(0, 0, FIELD.width, 320, 0x243a55).setOrigin(0).setDepth(-29);
     this.weather = scene.add.graphics().setDepth(-28);
     placed(scene, 'windows-frame', 0, 0).setDepth(-27);
-    scene.add.ellipse(SNOW.x, SNOW.y, SNOW.radius * 2, SNOW.radius * 1.72, 0x97b4bd, .72).setDepth(-10);
-    scene.add.ellipse(SNOW.x - 9, SNOW.y - 12, SNOW.radius * 1.9, SNOW.radius * 1.49, 0xd6e9e1, .88).setDepth(-9);
-    this.line = scene.add.graphics().setDepth(-4);
-    const treeGlow = scene.add.graphics().setDepth(443);
-    for (let i = 0; i < 6; i++) treeGlow.fillStyle(0xf2c782, .035).fillCircle(1151, 310, 128 - i * 15);
-    placed(scene, 'christmas-tree', 1150, 445);
-    placed(scene, 'stations', 565, 595, 'snow-pile');
-    placed(scene, 'stations', 715, 513, 'workbench');
-    placed(scene, 'stations', 1405, 433, 'motor-normal');
-    placed(scene, 'stations', 1654, 389, 'mouse-hole');
+    this.belt = scene.add.graphics().setDepth(-5);
+    const floor = scene.add.graphics().setDepth(-10);
+    floor.lineStyle(3, 0xcbe3e0, .57).strokeCircle(SNOW.x, SNOW.y, SNOW.radius);
+    floor.fillStyle(0x9ebdc2, .62).fillCircle(SNOW.x, SNOW.y, SNOW.radius);
+    floor.fillStyle(0xdcece4, .8).fillEllipse(SNOW.x - 8, SNOW.y - 12, SNOW.radius * 1.91, SNOW.radius * 1.7);
+    for (let i = 0; i < 31; i++) {
+      const a = i * 2.4, r = 36 + i % 8 * 14;
+      floor.fillStyle(0xf4f7e9, .45).fillEllipse(SNOW.x + Math.cos(a) * r, SNOW.y + Math.sin(a) * r, 3 + i % 5, 3);
+    }
+    this.ground = scene.add.graphics().setDepth(-3);
+    this.line = scene.add.graphics().setDepth(-2);
+    const treeGlow = scene.add.graphics().setDepth(TREE.y - 2);
+    for (let i = 0; i < 5; i++) treeGlow.fillStyle(0xf2c782, .035).fillCircle(TREE.x, TREE.y - 125, 128 - i * 15);
+    placed(scene, 'christmas-tree', TREE.x, TREE.y);
+    placed(scene, 'stations', SNOW.x + 50, SNOW.y - 65, 'snow-pile');
+    placed(scene, 'stations', BENCH.x, BENCH.y, 'workbench').setScale(1.08);
+    this.motor = placed(scene, 'stations', MOTOR.x, MOTOR.y, 'motor-overheated').setScale(1.05);
+    this.heat = scene.add.graphics().setDepth(MOTOR.y + 1);
+    placed(scene, 'stations', DEN.x, DEN.y, 'mouse-hole');
     placed(scene, 'stations', PACK.x, PACK.y, 'packing-table');
-    placed(scene, 'clients', 1610, 663, 'calm');
-    placed(scene, 'toys', 726, 487, 'rabbit');
-    placed(scene, 'toys', 693, 493, 'locomotive');
+    placed(scene, 'clients', PACK.x + 110, PACK.y - 26, 'calm');
+    placed(scene, 'toys', BENCH.x + 20, BENCH.y - 26, 'rabbit').setDepth(BENCH.y + 1);
+    placed(scene, 'toys', BENCH.x - 14, BENCH.y - 22, 'locomotive').setDepth(BENCH.y + 1);
     this.gift = placed(scene, 'toys', PACK.x, PACK.y - 39, 'wrapped-gift').setDepth(PACK.y + 1).setVisible(false);
     this.mice = world.mice.map((p, i) => placed(scene, 'mice', p.x, p.y, i ? 'saboteur' : 'thief'));
     this.actor = placed(scene, 'nutcracker', world.player.x, world.player.y, 'idle');
     this.snow = scene.add.graphics();
-    this.effects = scene.add.graphics().setDepth(FIELD.height + 2);
+    this.effects = new SnowEffects(scene, reduced);
     this.last = world.player;
     this.paintWeather(0);
+    this.draw(world, null, 0, 0);
   }
 
   draw(world: World, aim: Point | null, time: number, delta: number) {
@@ -58,30 +74,100 @@ export class WorkshopView {
     const frame = world.throwTicks ? (world.throwTicks > 7 ? 'throw-1' : 'throw-2') : world.charge ? `roll-${1 + phase % 2}` : moved ? `walk-${1 + phase % 3}` : 'idle';
     this.actor.setPosition(p.x, p.y).setDepth(p.y).setFlipX(this.direction < 0).setFrame(frameIndex('nutcracker', frame));
     world.mice.forEach((mouse, i) => {
-      this.mice[i]?.setFrame(frameIndex('mice', mouse.stun ? 'stun' : i ? 'saboteur' : 'thief'));
+      const art = mouse.stun ? 'stun' : mouse.slip ? 'slip' : i ? 'saboteur' : 'thief';
+      this.mice[i]?.setVisible(!mouse.rest).setPosition(mouse.x, mouse.y).setDepth(mouse.y).setFlipX(mouse.vx < 0)
+        .setAngle(mouse.slip && !this.reduced ? (46 - mouse.slip) * 20 * (i ? -1 : 1) : 0).setFrame(frameIndex('mice', art));
     });
     this.gift.setVisible(world.packed);
+    this.paintBelt(world);
+    this.paintMotor(world, time);
+    this.paintGround(world);
     this.line.clear();
-    if (canPack(world)) this.line.lineStyle(3, 0xffd896, .84).strokeEllipse(PACK.x, PACK.y + 5, 155, 48);
+    if (canPack(world)) this.line.lineStyle(3, 0xffd896, .86).strokeEllipse(PACK.x, PACK.y + 5, 156, 48);
     this.snow.clear();
-    if (world.charge && aim) {
-      const plan = shot(p, aim, world.charge);
+    if (world.charge) {
+      const r = world.charge;
+      const atMax = r >= MAX_CHARGE;
+      const plan = aim && shot(world, aim, r);
+      const direction = plan?.heading ?? { x: this.direction, y: 0 };
       if (plan) {
-        const { heading, range } = plan;
-        const r = world.charge;
-        for (let d = r + 21; d < range; d += 20) {
-          this.line.fillStyle(r >= BIG_CHARGE ? 0xffdf9b : 0xdaf6ef, .86 - .65 * d / range).fillCircle(p.x + d * heading.x, p.y + d * heading.y, 3);
+        const { heading, visibleRange } = plan;
+        const ink = atMax ? 0xffd47b : 0xdaf6ef;
+        for (let d = r + 18; d < visibleRange; d += 18) {
+          this.line.fillStyle(ink, .98 - .5 * d / visibleRange).fillCircle(p.x + d * heading.x, p.y + d * heading.y, atMax ? 4 : 3);
         }
-        this.paintSnow({ x: p.x + (r + 12) * heading.x, y: p.y + (r + 12) * heading.y }, r);
-      } else this.paintSnow(p, world.charge);
-    } else if (world.charge) this.paintSnow({ x: p.x + (world.charge + 12) * this.direction, y: p.y }, world.charge);
-    else if (world.ball) this.paintSnow(world.ball.pos, world.ball.radius);
+        if (visibleRange > 8) this.line.lineStyle(2, ink, .62).strokeCircle(plan.end.x, plan.end.y, 7);
+      }
+      const wobble = atMax && !this.reduced ? Math.sin(time / 19) * 2 : 0;
+      const squash = !this.reduced ? this.effects.squash * .29 : 0;
+      const reach = Math.min(r + 12, plan?.visibleRange ?? Infinity);
+      this.paintSnow(this.snow, { x: p.x + reach * direction.x + wobble, y: p.y + reach * direction.y }, r, 1 + squash, 1 - squash);
+    } else if (world.ball) this.paintSnow(this.snow, world.ball.pos, world.ball.radius, 1, 1);
     if (!this.reduced) this.paintWeather(time);
-    this.paintEffects(delta);
+    this.effects.draw(delta);
   }
 
-  burst(event: WorldEvent) {
-    if (event.kind === 'hit' || event.kind === 'miss' || event.kind === 'pack') this.bursts.push({ event, age: 0 });
+  burst(event: WorldEvent) { this.effects.push(event); }
+
+  private paintBelt(world: World) {
+    const g = this.belt.clear();
+    for (const rail of RAILS) {
+      const w = rail.right - rail.left, h = rail.bottom - rail.top;
+      g.fillStyle(0x262434, .68).fillRoundedRect(rail.left + 4, rail.top + 9, w, h + 3, 8);
+      g.fillStyle(0x3b4653).fillRoundedRect(rail.left, rail.top, w, h, 6);
+      g.lineStyle(3, 0xbe976e).strokeRoundedRect(rail.left, rail.top, w, h, 6);
+    }
+    const [start, corner, end] = BELT;
+    const horizontal = corner.x - start.x;
+    const length = horizontal + end.y - corner.y;
+    for (let i = world.motor.belt % 17; i < length; i += 17) {
+      const x = i < horizontal ? start.x + i : corner.x;
+      const y = i < horizontal ? start.y : corner.y + i - horizontal;
+      g.fillStyle(0x9b9d92, .74);
+      if (i < horizontal - 17) g.fillRoundedRect(x, y - 19, 5, 38, 2);
+      else if (i > horizontal + 20) g.fillRoundedRect(x - 19, y, 38, 5, 2);
+    }
+    g.lineStyle(2, 0xd3baa0, .45).strokeCircle(corner.x, corner.y, 16);
+    const parcel = (world.motor.belt + 131) % length;
+    const x = parcel < horizontal ? start.x + parcel : corner.x;
+    const y = parcel < horizontal ? start.y : corner.y + parcel - horizontal;
+    g.fillStyle(0x9c4f55).fillRoundedRect(x - 12, y - 12, 24, 24, 3);
+    g.fillStyle(0xffcf88).fillRect(x - 2, y - 12, 4, 24);
+  }
+
+  private paintMotor(world: World, time: number) {
+    const mode = world.motor.mode;
+    const frame = mode === 'hot' ? 'motor-overheated' : mode === 'cooled' ? 'motor-cooled' : 'motor-normal';
+    this.motor.setFrame(frameIndex('stations', frame));
+    const g = this.heat.clear();
+    if (mode !== 'hot') return;
+    const pulse = this.reduced ? .45 : .43 + .2 * Math.sin(time / 155);
+    g.fillStyle(0xf56350, pulse * .37).fillEllipse(MOTOR.x, MOTOR.y + 1, 128, 35);
+    g.lineStyle(3, 0xff826a, pulse).strokeEllipse(MOTOR.x, MOTOR.y + 1, 111, 30);
+    for (let i = 0; i < 6; i++) {
+      const u = this.reduced ? i / 7 : (time / 690 + i / 6) % 1;
+      g.fillStyle(i % 2 ? 0x64525b : 0x453e48, (1 - u) * .61).fillCircle(MOTOR.x + 12 + Math.sin(i * 3 + u * 2) * u * 26, MOTOR.y - 49 - u * 82, 7 + u * 13);
+    }
+  }
+
+  private paintGround(world: World) {
+    const g = this.ground.clear();
+    for (const ice of world.ice) {
+      const alpha = Math.min(1, (ice.expires - world.tick) / 58);
+      g.lineStyle(ice.width * 2, 0x81c5df, alpha * .52).lineBetween(ice.a.x, ice.a.y, ice.b.x, ice.b.y);
+      g.fillStyle(0x81c5df, alpha * .52).fillCircle(ice.b.x, ice.b.y, ice.width);
+      g.lineStyle(Math.max(2, ice.width * .28), 0xe1f8f9, alpha * .69).lineBetween(ice.a.x, ice.a.y - 2, ice.b.x, ice.b.y - 2);
+    }
+    for (const id of this.driftBirth.keys()) if (!world.drifts.some(d => d.id === id)) this.driftBirth.delete(id);
+    for (const drift of world.drifts) {
+      const birth = this.driftBirth.get(drift.id) ?? world.tick;
+      this.driftBirth.set(drift.id, birth);
+      const melt = Math.min(1, (drift.expires - world.tick) / 132);
+      const impact = this.reduced ? 0 : Math.max(0, 1 - (world.tick - birth) / 11);
+      const eased = Math.sin(impact * Math.PI * .76);
+      this.paintSnow(g, drift, drift.radius, 1 + eased * .46, (.47 + .36 * melt) * (1 - eased * .6), .48 + .52 * melt);
+      if (melt < .72) g.fillStyle(0x9fcee1, .29 * (1 - melt)).fillEllipse(drift.x, drift.y + 4, drift.radius * 2.7, drift.radius * .85);
+    }
   }
 
   private paintWeather(time: number) {
@@ -95,29 +181,12 @@ export class WorkshopView {
     }
   }
 
-  private paintSnow(p: Point, radius: number) {
-    this.snow.setDepth(p.y + .2).fillStyle(0x302a37, .46).fillEllipse(p.x, p.y + 1, radius * 2.1, radius * .63);
-    this.snow.fillStyle(0x91bec4).fillCircle(p.x, p.y - radius * .65, radius);
-    this.snow.fillStyle(0xdeeee8).fillCircle(p.x - radius * .13, p.y - radius * .8, radius * .81);
-    this.snow.fillStyle(0xfcfaf0).fillCircle(p.x - radius * .28, p.y - radius * 1.14, radius * .24);
-  }
-
-  private paintEffects(delta: number) {
-    this.effects.clear();
-    for (let i = this.bursts.length - 1; i >= 0; i--) {
-      const burst = this.bursts[i];
-      if (!burst) continue;
-      burst.age += delta;
-      const duration = this.reduced ? 230 : 530;
-      if (burst.age >= duration) { this.bursts.splice(i, 1); continue; }
-      const u = burst.age / duration;
-      const { kind, at } = burst.event;
-      const color = kind === 'pack' ? 0xffd48b : 0xe8faf0;
-      this.effects.lineStyle(2, color, 1 - u).strokeEllipse(at.x, at.y, 24 + (this.reduced ? 0 : u * 82), 12 + (this.reduced ? 0 : u * 41));
-      if (!this.reduced) for (let dot = 0; dot < 8; dot++) {
-        const a = dot * Math.PI / 4;
-        this.effects.fillStyle(color, 1 - u).fillCircle(at.x + Math.cos(a) * u * 52, at.y + Math.sin(a) * u * 36 - u * 35, 2.5);
-      }
-    }
+  private paintSnow(g: Phaser.GameObjects.Graphics, p: Point, radius: number, sx: number, sy: number, alpha = 1) {
+    if (g === this.snow) g.setDepth(p.y + .2);
+    const w = radius * sx, h = radius * sy;
+    g.fillStyle(0x302a37, .46 * alpha).fillEllipse(p.x, p.y + 1, w * 2.1, h * .63);
+    g.fillStyle(0x91bec4, alpha).fillEllipse(p.x, p.y - h * .65, w * 2, h * 2);
+    g.fillStyle(0xdeeee8, alpha).fillEllipse(p.x - w * .13, p.y - h * .8, w * 1.62, h * 1.62);
+    g.fillStyle(0xfcfaf0, alpha).fillEllipse(p.x - w * .28, p.y - h * 1.14, w * .48, h * .48);
   }
 }

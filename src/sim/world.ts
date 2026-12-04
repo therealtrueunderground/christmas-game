@@ -1,107 +1,187 @@
-export type Point = { x: number; y: number };
+import { along, clamp, distance, dot, firstContact, hitShape, magnitude, moved, overlaps, scale, sub, type Point } from './geometry';
+import { DEN, FLOOR, MOTOR, MOUSE_ROUTES, PACK, SNOW, SOLIDS, SPAWN } from './layout';
+import { createMouse, MOUSE_RADIUS, tickMouse, type Drift, type IceStrip } from './mouse';
+
+export type { Point } from './geometry';
+export { FIELD, PACK, SNOW } from './layout';
 export type Command = { kind: 'begin' | 'cancel' | 'action' } | { kind: 'release'; aim: Point };
 export type TickInput = { move: Point; commands: readonly Command[] };
-export type WorldEvent = { kind: 'roll' | 'throw' | 'hit' | 'miss' | 'pack'; at: Point };
+export type WorldEvent =
+  | { kind: 'roll' | 'throw' | 'miss' | 'pack' | 'slip' | 'overheat'; at: Point }
+  | { kind: 'grow' | 'drift' | 'thaw'; at: Point; radius: number }
+  | { kind: 'hit' | 'cool'; at: Point; combo: number; points: number; hitstop: number; heading: Point };
 
-type Mouse = Point & { stun: number };
-type Ball = { pos: Point; heading: Point; radius: number; remaining: number; hit: Set<Mouse> };
+type Ball = { id: number; origin: Point; pos: Point; heading: Point; radius: number; speed: number; remaining: number; hit: Set<number>; combo: number };
+type Motor = { mode: 'hot' | 'cooled' | 'normal'; belt: number; cooledAt: number };
 
-export const FIELD = { width: 1920, height: 1080 } as const;
 export const TICK_MS = 1000 / 60;
-export const SNOW = { x: 520, y: 650, radius: 145 } as const;
-export const PACK = { x: 1510, y: 720, reach: 100 } as const;
 export const MIN_CHARGE = 13;
 export const BIG_CHARGE = 25;
 export const MAX_CHARGE = 37;
-const WALK_PER_TICK = 5;
-const ROLL_PER_TICK = 3;
-const BALL_PER_TICK = 14;
+export const DRIFT_LIMIT = 4;
+export const DRIFT_TICKS = 480;
+export const ICE_TICKS = 220;
 const PLAYER_RADIUS = 24;
-const MOUSE_RADIUS = 23;
 
-const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
-const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
-const advance = (a: Point, heading: Point, length: number): Point => ({ x: a.x + heading.x * length, y: a.y + heading.y * length });
 export const onSnow = (p: Point) => distance(p, SNOW) <= SNOW.radius;
 
 export function createWorld() {
   return {
-    player: { x: 500, y: 650 }, mice: [{ x: 830, y: 650, stun: 0 }, { x: 980, y: 650, stun: 0 }],
-    charge: 0, ball: null as Ball | null, hits: 0, packed: false, throwTicks: 0,
+    player: { ...SPAWN } as Point, mice: MOUSE_ROUTES.map((route, i) => createMouse(i + 1, route)),
+    charge: 0, ball: null as Ball | null, ice: [] as IceStrip[], drifts: [] as Drift[],
+    tick: 0, hits: 0, score: 0, packed: false, throwTicks: 0, serial: 0, driftRevision: 0,
+    motor: { mode: 'hot', belt: 0, cooledAt: 0 } as Motor,
   };
 }
 
 export type World = ReturnType<typeof createWorld>;
 export const canPack = (world: World) => !world.packed && world.hits > 0 && distance(world.player, PACK) <= PACK.reach;
 
-export function shot(origin: Point, aim: Point, radius: number) {
-  const length = distance(origin, aim);
+const ballSpeed = (radius: number) => 21 + (radius - MIN_CHARGE) * .19;
+const slowdown = .34;
+function ballRange(r: number) {
+  const speed = ballSpeed(r);
+  const ticks = Math.ceil(speed / slowdown);
+  return Math.min(640 + (r - MIN_CHARGE) * 10, ticks * (2 * speed - (ticks - 1) * slowdown) / 2);
+}
+
+export function shot(world: World, aim: Point, radius: number) {
+  const offset = sub(aim, world.player);
+  const length = magnitude(offset);
   if (!Number.isFinite(length) || length < 1) return null;
-  const heading = { x: (aim.x - origin.x) / length, y: (aim.y - origin.y) / length };
-  const edge = (pos: number, d: number, size: number) => d > 0 ? (size - radius - pos) / d : d < 0 ? (radius - pos) / d : Infinity;
-  const range = Math.max(0, Math.min(640 + (radius - MIN_CHARGE) * 8, edge(origin.x, heading.x, FIELD.width), edge(origin.y, heading.y, FIELD.height)));
-  return { heading, range, end: advance(origin, heading, range) };
+  const heading = scale(offset, 1 / length);
+  const range = ballRange(radius);
+  const delta = scale(heading, range);
+  const wall = firstContact(world.player, delta, radius, FLOOR, [...SOLIDS, ...world.drifts]);
+  let until = wall?.fraction ?? 1;
+  if (radius < BIG_CHARGE) {
+    for (const mouse of world.mice) {
+      if (mouse.stun || mouse.rest) continue;
+      const hit = hitShape(world.player, delta, radius, { ...mouse, radius: MOUSE_RADIUS });
+      if (hit) until = Math.min(until, hit.fraction);
+    }
+  }
+  return { heading, range, visibleRange: range * until, end: along(world.player, delta, until) };
 }
 
-// Intersect the whole traveled segment so a mouse cannot be skipped between ticks.
-function firstContact(a: Point, heading: Point, length: number, center: Point, radius: number): number | null {
-  const x = center.x - a.x, y = center.y - a.y;
-  const squared = x * x + y * y;
-  if (squared <= radius * radius) return 0;
-  const along = x * heading.x + y * heading.y;
-  const discriminant = radius * radius - (squared - along * along);
-  if (discriminant < 0) return null;
-  const hit = along - Math.sqrt(discriminant);
-  return hit >= 0 && hit <= length ? hit : null;
+function snowDistance(a: Point, b: Point) {
+  const d = sub(b, a), rel = sub(a, SNOW);
+  const length = magnitude(d);
+  if (!length) return 0;
+  const u = scale(d, 1 / length), projection = dot(rel, u);
+  const d2 = SNOW.radius ** 2 - (dot(rel, rel) - projection ** 2);
+  if (d2 <= 0) return 0;
+  const root = Math.sqrt(d2);
+  return clamp(root - projection, 0, length) - clamp(-root - projection, 0, length);
 }
 
-function move(world: World, direction: Point) {
-  const length = Math.hypot(direction.x, direction.y);
+function movePlayer(world: World, direction: Point, events: WorldEvent[]) {
+  const length = magnitude(direction);
   if (!Number.isFinite(length) || !length) return;
   const before = world.player;
-  const magnitude = (world.charge ? ROLL_PER_TICK : WALK_PER_TICK) / Math.max(1, length);
-  const next = advance(before, direction, magnitude);
-  world.player = {
-    x: clamp(next.x, PLAYER_RADIUS, FIELD.width - PLAYER_RADIUS),
-    y: clamp(next.y, PLAYER_RADIUS, FIELD.height - PLAYER_RADIUS),
-  };
-  if (world.charge && onSnow(before) && onSnow(world.player)) {
-    world.charge = Math.min(MAX_CHARGE, world.charge + distance(before, world.player) * .195);
+  const delta = scale(direction, (world.charge ? 3 : 5) / Math.max(1, length));
+  const solids = [...SOLIDS, ...world.drifts];
+  const first = moved(before, delta, PLAYER_RADIUS, FLOOR, solids);
+  world.player = first.pos;
+  let growth = world.charge ? snowDistance(before, first.pos) : 0;
+  if (first.hit) {
+    const remainder = scale(delta, 1 - first.hit.fraction);
+    const slide = sub(remainder, scale(first.hit.normal, dot(remainder, first.hit.normal)));
+    world.player = moved(first.pos, slide, PLAYER_RADIUS, FLOOR, solids).pos;
+    if (world.charge) growth += snowDistance(first.pos, world.player);
   }
+  if (world.charge && growth) {
+    const prior = world.charge;
+    world.charge = Math.min(MAX_CHARGE, prior + growth * .195);
+    if (Math.floor(prior / 3) !== Math.floor(world.charge / 3) || prior < MAX_CHARGE && world.charge === MAX_CHARGE) {
+      events.push({ kind: 'grow', at: world.player, radius: world.charge });
+    }
+  }
+}
+
+function trail(world: World, ball: Ball, end: Point) {
+  if (distance(ball.origin, end) < 6) return;
+  const prior = world.ice.find(ice => ice.id === ball.id);
+  if (prior) { prior.b = end; prior.expires = world.tick + ICE_TICKS; }
+  else world.ice.push({ id: ball.id, a: ball.origin, b: end, width: ball.radius * .59, expires: world.tick + ICE_TICKS });
+}
+
+function settle(world: World, ball: Ball, at: Point, events: WorldEvent[]) {
+  if (!ball.combo) events.push({ kind: 'miss', at });
+  const radius = ball.radius * .92;
+  const inside = at.x >= FLOOR.left + radius && at.x <= FLOOR.right - radius && at.y >= FLOOR.top + radius && at.y <= FLOOR.bottom - radius;
+  const clear = inside && !overlaps(at, radius, SNOW) && ![...SOLIDS, DEN, ...world.drifts].some(s => overlaps(at, radius + 2, s)) &&
+    distance(at, world.player) >= radius + PLAYER_RADIUS && world.mice.every(m => m.rest || distance(at, m) >= radius + MOUSE_RADIUS);
+  if (clear) {
+    if (world.drifts.length >= DRIFT_LIMIT) {
+      const oldest = world.drifts.shift();
+      if (oldest) events.push({ kind: 'thaw', at: oldest, radius: oldest.radius });
+    }
+    world.drifts.push({ ...at, radius, id: ball.id, expires: world.tick + DRIFT_TICKS });
+    world.driftRevision++;
+    events.push({ kind: 'drift', at, radius });
+  }
+  world.ball = null;
+}
+
+function strike(world: World, ball: Ball, kind: 'hit' | 'cool', at: Point, events: WorldEvent[]) {
+  const combo = ++ball.combo;
+  const points = (kind === 'hit' ? 100 : 150) * combo;
+  const hitstop = combo === 1 ? 25 : combo === 2 ? 35 : 0;
+  world.score += points;
+  events.push({ kind, at, combo, points, hitstop, heading: ball.heading });
 }
 
 function moveBall(world: World, events: WorldEvent[]) {
   const ball = world.ball;
   if (!ball) return;
-  const length = Math.min(ball.remaining, BALL_PER_TICK);
+  const length = Math.min(ball.remaining, ball.speed);
+  const delta = scale(ball.heading, length);
+  const wall = firstContact(ball.pos, delta, ball.radius, FLOOR, [...SOLIDS, ...world.drifts]);
+  const limit = wall?.fraction ?? 1;
   const contacts = world.mice.flatMap(mouse => {
-    if (ball.hit.has(mouse) || mouse.stun) return [];
-    const hit = firstContact(ball.pos, ball.heading, length, mouse, ball.radius + MOUSE_RADIUS);
-    return hit === null ? [] : [{ hit, mouse }];
-  }).sort((a, b) => a.hit - b.hit);
-  for (const { mouse, hit } of contacts) {
-    ball.hit.add(mouse);
+    if (ball.hit.has(mouse.id) || mouse.stun || mouse.rest) return [];
+    const fraction = distance(ball.pos, mouse) < ball.radius + MOUSE_RADIUS ? 0 :
+      hitShape(ball.pos, delta, ball.radius, { ...mouse, radius: MOUSE_RADIUS })?.fraction;
+    return fraction !== undefined && (wall ? fraction < limit : fraction <= limit) ? [{ fraction, mouse }] : [];
+  }).sort((a, b) => a.fraction - b.fraction);
+  for (const { fraction, mouse } of contacts) {
+    const at = along(ball.pos, delta, fraction);
+    ball.hit.add(mouse.id);
     world.hits++;
-    mouse.stun = 150;
-    events.push({ kind: 'hit', at: advance(ball.pos, ball.heading, hit) });
-    if (ball.radius < BIG_CHARGE) {
-      world.ball = null;
-      return;
-    }
+    mouse.stun = 94; mouse.slip = 0; mouse.pathRevision = -1;
+    mouse.vx = ball.heading.x * 11; mouse.vy = ball.heading.y * 11;
+    strike(world, ball, 'hit', { x: mouse.x, y: mouse.y }, events);
+    if (ball.radius < BIG_CHARGE) { trail(world, ball, at); settle(world, ball, at, events); return; }
   }
-  ball.pos = advance(ball.pos, ball.heading, length);
-  ball.remaining -= length;
-  if (ball.remaining <= 0) {
-    if (!ball.hit.size) events.push({ kind: 'miss', at: ball.pos });
+  const end = along(ball.pos, delta, limit);
+  trail(world, ball, end);
+  if (wall?.shape === MOTOR && world.motor.mode === 'hot') {
+    world.motor.cooledAt = world.tick; world.motor.mode = 'cooled';
+    strike(world, ball, 'cool', MOTOR, events);
     world.ball = null;
+    return;
   }
+  ball.pos = end;
+  ball.remaining -= length;
+  ball.speed = Math.max(0, ball.speed - slowdown);
+  if (wall || ball.remaining <= 1e-6 || !ball.speed) settle(world, ball, end, events);
 }
 
 export function step(world: World, input: TickInput): WorldEvent[] {
   const events: WorldEvent[] = [];
   if (world.packed) return events;
-  for (const mouse of world.mice) if (mouse.stun) mouse.stun--;
+  world.tick++;
   if (world.throwTicks) world.throwTicks--;
+  world.ice = world.ice.filter(ice => ice.expires > world.tick);
+  const count = world.drifts.length;
+  world.drifts = world.drifts.filter(drift => drift.expires > world.tick);
+  if (count !== world.drifts.length) world.driftRevision++;
+  if (world.motor.mode !== 'hot') {
+    const cooledFor = world.tick - world.motor.cooledAt;
+    if (cooledFor >= 780) { world.motor.mode = 'hot'; events.push({ kind: 'overheat', at: MOTOR }); }
+    else { world.motor.mode = cooledFor < 150 ? 'cooled' : 'normal'; world.motor.belt += 2.6; }
+  }
   for (const command of input.commands) {
     if (command.kind === 'cancel') world.charge = 0;
     if (command.kind === 'begin' && !world.ball && !world.charge && onSnow(world.player)) {
@@ -110,10 +190,11 @@ export function step(world: World, input: TickInput): WorldEvent[] {
     }
     if (command.kind === 'release' && world.charge) {
       const radius = world.charge;
-      const plan = shot(world.player, command.aim, radius);
+      const plan = shot(world, command.aim, radius);
       world.charge = 0;
       if (plan?.range) {
-        world.ball = { pos: world.player, heading: plan.heading, radius, remaining: plan.range, hit: new Set() };
+        world.ball = { id: ++world.serial, origin: world.player, pos: world.player, heading: plan.heading, radius,
+          remaining: plan.range, speed: ballSpeed(radius), hit: new Set(), combo: 0 };
         world.throwTicks = 14;
         events.push({ kind: 'throw', at: world.player });
       }
@@ -126,7 +207,10 @@ export function step(world: World, input: TickInput): WorldEvent[] {
       return events;
     }
   }
-  move(world, input.move);
+  movePlayer(world, input.move, events);
+  for (const mouse of world.mice) {
+    if (tickMouse(mouse, world.tick, world.ice, world.drifts, world.driftRevision)) events.push({ kind: 'slip', at: { x: mouse.x, y: mouse.y } });
+  }
   moveBall(world, events);
   return events;
 }

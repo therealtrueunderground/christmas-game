@@ -47,17 +47,18 @@ export class WorkshopAudio {
     this.music = null;
   }
 
-  cue(id: SoundId) {
+  cue(id: SoundId, pitch = 1) {
     if (!this.enabled) return;
-    void this.buffer(id).then(buffer => { if (this.enabled) this.playBuffer(id, buffer, false); }).catch(() => {});
+    void this.buffer(id).then(buffer => { if (this.enabled) this.playBuffer(id, buffer, false, pitch); }).catch(() => {});
   }
 
-  private playBuffer(id: SoundId, buffer: AudioBuffer, loop: boolean) {
+  private playBuffer(id: SoundId, buffer: AudioBuffer, loop: boolean, pitch = 1) {
     if (!this.context || !this.output) return null;
     const player = this.context.createBufferSource();
     const volume = this.context.createGain();
     volume.gain.value = sounds[id].gain;
     player.buffer = buffer;
+    player.playbackRate.value = pitch;
     player.loop = loop;
     player.connect(volume).connect(this.output);
     player.addEventListener('ended', () => { player.disconnect(); volume.disconnect(); }, { once: true });
@@ -84,13 +85,22 @@ function synthesize(context: AudioContext, id: SoundId): AudioBuffer {
   const frames = Math.max(1, Math.round(beat * context.sampleRate));
   const buffer = context.createBuffer(1, notes.length * frames, context.sampleRate);
   const samples = buffer.getChannelData(0);
+  let seed = 83, low = 0;
+  const texture = id === 'sfx-steam' || id === 'sfx-snow-roll';
   notes.forEach((frequency, note) => {
     if (!frequency) return;
     for (let frame = 0; frame < frames; frame++) {
       const phase = (frame * frequency / context.sampleRate) % 1;
       const position = frame / frames;
       const envelope = Math.min(position * 20, 1) * (1 - position) ** 2;
-      const sample = wave === 'triangle' ? 1 - 4 * Math.abs(phase - .5) : Math.sin(phase * Math.PI * 2);
+      const tone = wave === 'triangle' ? 1 - 4 * Math.abs(phase - .5) : Math.sin(phase * Math.PI * 2);
+      let sample = tone;
+      if (texture) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        const noise = seed / 0x80000000 - 1;
+        low += (noise - low) * (id === 'sfx-steam' ? .14 : .035);
+        sample = id === 'sfx-steam' ? .70 * (noise - low) + .09 * tone : low * 2.3 + tone * .18;
+      }
       samples[note * frames + frame] = sample * envelope;
     }
   });
