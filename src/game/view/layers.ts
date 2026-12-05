@@ -10,6 +10,8 @@ export const DEPTH = {
   floorLight: 10,
   floorDecal: 20,
   telegraph: 30,
+  /** Lamp light: over people and furniture, under weather and popups. */
+  lamplight: 4000,
   overlay: 5000,
   popup: 6000,
 } as const;

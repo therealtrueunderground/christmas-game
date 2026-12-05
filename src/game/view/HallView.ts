@@ -84,10 +84,13 @@ export class HallView {
     }).setDepth(standing(560));
   }
 
-  /** Warm light on the floor under the lamps; at night the shanyrak's shadow shows in the middle of the hall. */
+  /**
+   * Warm light under the lamps falls on everything there, furniture cut-outs and characters too, so
+   * it is drawn over them. At night the shanyrak's shadow shows on the floor in the middle of the hall.
+   */
   private addLights(weather: Weather) {
     const pool = (x: number, y: number, scale: number, alpha: number) =>
-      this.scene.add.image(x, y, 'light-pool').setScale(scale).setAlpha(alpha).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.floorLight);
+      this.scene.add.image(x, y, 'light-pool').setScale(scale).setAlpha(alpha).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.lamplight);
     pool(215, 520, .7, .35);
     pool(STATIONS.window.x, 520, .6, .3);
     pool(STATIONS.workbench.x, 700, .6, .2);
