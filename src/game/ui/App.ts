@@ -310,6 +310,7 @@ export class App {
   private start(options: SessionOptions) {
     this.current = { ...options, seed: Math.floor(Math.random() * 2 ** 31) };
     this.closeAll();
+    this.hud.setPaused(false);
     this.audio.setPaused(false);
     this.game.scene.stop('play');
     this.game.scene.start('play', { options: this.current, host: this.host });
@@ -323,6 +324,7 @@ export class App {
   private pause() {
     if (!this.playing()) return;
     this.game.scene.pause('play');
+    this.hud.setPaused(true);
     this.audio.setPaused(true);
     keepScreenOn(false);
     this.open('pause');
@@ -330,6 +332,7 @@ export class App {
 
   private resume() {
     this.closeAll();
+    this.hud.setPaused(false);
     this.audio.setPaused(false);
     this.game.scene.resume('play');
     keepScreenOn(true);

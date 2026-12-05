@@ -56,8 +56,14 @@ export class Hud {
     }));
   }
 
+  /** Freezes the shaking tickets, the pulsing clock and the rest while the game is paused. */
+  setPaused(paused: boolean) {
+    this.root.classList.toggle('paused', paused);
+  }
+
   hide() {
     this.root.hidden = true;
+    this.setPaused(false);
     this.banner.classList.remove('on');
     this.alertBox.classList.remove('on');
   }

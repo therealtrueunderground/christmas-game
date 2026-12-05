@@ -272,6 +272,7 @@ ol.records .empty { list-style: none; color: var(--ink-soft); }
 
 #hud { position: absolute; inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); z-index: 10; pointer-events: none; font-size: calc(var(--u) * 1.6); }
 #hud > * { transition: opacity .6s; }
+#hud.paused, #hud.paused * { animation-play-state: paused !important; }
 #hud.cutscene > :not(.banner, .pause-button) { opacity: 0; }
 
 .chip {
