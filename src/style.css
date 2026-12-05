@@ -37,6 +37,8 @@ html, body {
   user-select: none;
   -webkit-user-select: none;
   touch-action: none;
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
 }
 
 img { image-rendering: pixelated; }
@@ -404,4 +406,49 @@ ol.records .empty { list-style: none; color: var(--ink-soft); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01s !important; transition-duration: .01s !important; }
+}
+
+.native-android { height: 100dvh; }
+.native-android #stage {
+  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  width: auto;
+  height: auto;
+  margin: 0;
+  container-type: size;
+  --u: clamp(6px, min(1cqw, 1.78cqh), 12px);
+}
+
+.native-android #playfield { overflow: hidden; }
+.native-android #playfield canvas { position: static; }
+.native-android .panel { max-height: calc(100cqh - var(--u) * 4); overflow: auto; touch-action: pan-y; }
+.native-android, .native-android body { touch-action: auto; }
+.native-android canvas { touch-action: none; }
+.native-android .button, .native-android .segmented button, .native-android .toggle { min-height: 44px; }
+.native-android .pause-button { bottom: auto; top: calc(var(--u) * 1.2); left: 50%; right: auto; transform: translateX(-50%); min-height: 44px; }
+.native-android .king-bar { top: max(54px, calc(var(--u) * 6)); }
+.native-android .hud-corner.bottom { bottom: auto; top: max(64px, calc(var(--u) * 11)); }
+.native-android .hints { bottom: calc(12% + var(--stick, 104px)); width: min(90%, 500px); }
+.native-android .hints p, .native-android .banner { white-space: normal; text-align: center; }
+.native-android #touch { --stick: clamp(86px, min(26cqw, 27cqh), 140px); --pad: clamp(54px, min(17cqw, 19cqh), 96px); }
+.native-android .touch-stick { width: var(--stick); height: var(--stick); }
+.native-android .touch-thumb { inset: 30% auto auto 30%; width: 40%; height: 40%; }
+.native-android .touch-button { width: var(--pad); height: var(--pad); }
+.native-android .touch-button.action { right: calc(4% + var(--pad) + 10px); bottom: 6%; }
+
+@container (max-width: 480px) {
+  .native-android .menu-column { max-width: 88%; }
+  .native-android .panel { font-size: max(14px, calc(var(--u) * 1.5)); }
+  .native-android .note, .native-android .level, .native-android .card { font-size: 13px; }
+  .native-android .levels, .native-android .cards { grid-template-columns: 1fr; }
+  .native-android .level, .native-android .card { min-height: 64px; }
+  .native-android .panel.result { grid-template-columns: 1fr; }
+  .native-android #result-art { width: min(50%, 140px); justify-self: center; }
+  .native-android .ticket { padding: 2px; gap: 2px; }
+  .native-android .ticket .face, .native-android .ticket .toy { width: calc(var(--u) * 3.5); }
+  .native-android .pause-button { top: max(76px, calc(var(--u) * 13)); left: auto; right: calc(var(--u) * 1.2); transform: none; }
+}
+
+@container (max-height: 400px) {
+  .native-android #menu { overflow: auto; }
+  .native-android #menu .menu-buttons, .native-android #pause .menu-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

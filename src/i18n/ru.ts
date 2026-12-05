@@ -15,6 +15,7 @@ export const ru = {
   'menu.settings': 'Настройки',
   'menu.help': 'Как играть',
   'menu.credits': 'Авторы',
+  'menu.androidBack': 'Нажми «Назад» ещё раз, чтобы свернуть игру',
   'common.back': 'Назад',
   'common.start': 'Начать',
 
