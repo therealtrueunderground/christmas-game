@@ -37,18 +37,18 @@ html, body {
   user-select: none;
   -webkit-user-select: none;
   touch-action: none;
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
 }
 
 img { image-rendering: pixelated; }
 [hidden] { display: none !important; }
 
-/* The game area keeps 16:9 so the HUD stays on top of the playfield on any window shape. */
+/* The game fills the whole window: the camera shows as much of the hall as the screen's shape allows
+   (viewFor in config/hall.ts), so there are no empty bars around it. */
 #stage {
   position: fixed;
   inset: 0;
-  margin: auto;
-  width: min(100vw, 177.78vh);
-  height: min(100vh, 56.25vw);
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -202,7 +202,8 @@ input[type="range"] { width: 50%; accent-color: var(--red); }
 }
 
 .tagline { font-size: calc(var(--u) * 1.8); text-shadow: 0 2px 4px #000; margin: 0 0 calc(var(--u) * 1); }
-.menu-buttons { display: grid; gap: calc(var(--u) * .3); justify-items: center; }
+.menu-buttons { display: grid; gap: calc(var(--u) * .6); justify-items: stretch; width: min(100%, calc(var(--u) * 32)); }
+.menu-buttons .button { min-width: 0; width: 100%; }
 
 /* ---- Setup: levels and cards ------------------------------------------------------- */
 
@@ -269,8 +270,9 @@ ol.records .empty { list-style: none; color: var(--ink-soft); }
 
 /* ---- HUD -------------------------------------------------------------------------------- */
 
-#hud { position: absolute; inset: 0; z-index: 10; pointer-events: none; font-size: calc(var(--u) * 1.6); }
+#hud { position: absolute; inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); z-index: 10; pointer-events: none; font-size: calc(var(--u) * 1.6); }
 #hud > * { transition: opacity .6s; }
+#hud.paused, #hud.paused * { animation-play-state: paused !important; }
 #hud.cutscene > :not(.banner, .pause-button) { opacity: 0; }
 
 .chip {
@@ -384,7 +386,7 @@ ol.records .empty { list-style: none; color: var(--ink-soft); }
 
 /* ---- Touch ---------------------------------------------------------------------------------- */
 
-#touch { position: absolute; inset: 0; z-index: 11; pointer-events: none; }
+#touch { position: absolute; inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); z-index: 11; pointer-events: none; }
 .touch-stick { position: absolute; left: 4%; bottom: 6%; width: 150px; height: 150px; border-radius: 50%; background: #fff2; border: 3px solid #fff5; pointer-events: auto; touch-action: none; }
 .touch-thumb { position: absolute; left: 45px; top: 45px; width: 60px; height: 60px; border-radius: 50%; background: #fffa; }
 .touch-button { position: absolute; width: 110px; height: 110px; border-radius: 50%; border: 4px solid #2a1622; background: #fff4d8cc; pointer-events: auto; touch-action: none; }
@@ -405,3 +407,79 @@ ol.records .empty { list-style: none; color: var(--ink-soft); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01s !important; transition-duration: .01s !important; }
 }
+
+.native-android, .native-android body { height: 100dvh; touch-action: auto; }
+.native-android canvas { touch-action: none; }
+
+.screen { padding-left: max(calc(var(--u) * 2), env(safe-area-inset-left)); padding-right: max(calc(var(--u) * 2), env(safe-area-inset-right)); }
+.touch-only, .touch .keyboard-only { display: none; }
+.touch .touch-only { display: revert; }
+.touch table.touch-only { display: table; }
+
+/* ---- Phones and tablets: played sideways with the on-screen stick ---------------------------- */
+
+.touch #stage {
+  --u: clamp(7px, min(1.1vw, 2.2vh), 12px);
+  --gap: calc(var(--u) * 1.6);
+  --stick: clamp(96px, 32vh, 160px);
+  --pad: clamp(64px, 21vh, 104px);
+}
+
+.touch .button, .touch .segmented button, .touch .toggle { min-height: 44px; }
+.touch .panel { overflow-y: auto; touch-action: pan-y; }
+
+.touch .touch-stick { left: var(--gap); bottom: var(--gap); width: var(--stick); height: var(--stick); }
+.touch .touch-thumb { inset: 30% auto auto 30%; width: 40%; height: 40%; }
+.touch .touch-button { width: var(--pad); height: var(--pad); }
+.touch .touch-button.snow { right: var(--gap); bottom: var(--gap); }
+.touch .touch-button.action { right: calc(var(--gap) * 1.6 + var(--pad)); bottom: calc(var(--gap) + var(--pad) * .55); }
+
+/* Bottom corners belong to the thumbs: hearts and gifts go under the orders, pause to the top. */
+.touch .hud-corner.bottom { top: calc(var(--u) * 12.5); bottom: auto; }
+.touch .pause-button { top: calc(var(--u) * 1.2); bottom: auto; left: 50%; right: auto; transform: translateX(-50%); min-width: 44px; min-height: 44px; }
+.touch .king-bar { top: calc(var(--u) * 1.2 + 52px); }
+.touch .hints { bottom: var(--gap); width: calc(100% - var(--stick) - var(--pad) * 2 - var(--gap) * 5); }
+.touch .hints p, .touch .banner { white-space: normal; text-align: center; }
+.touch .hints p[data-key="action"]::before, .touch .hints p[data-key="snow"]::before {
+  content: "";
+  display: inline-block;
+  width: 1.6em;
+  height: 1.6em;
+  margin-right: .4em;
+  vertical-align: middle;
+  background: center / contain no-repeat;
+  image-rendering: pixelated;
+}
+.touch .hints p[data-key="action"]::before { background-image: url("/assets/toys/gift_box.png"); }
+.touch .hints p[data-key="snow"]::before { background-image: url("/assets/fx/snowball.png"); }
+
+.touch-help td:first-child { width: 3.5em; text-align: center; }
+.touch-help img { height: 2.4em; }
+.stick-icon { display: inline-block; width: 2.4em; height: 2.4em; border-radius: 50%; border: 3px solid var(--ink-soft); background: radial-gradient(circle, var(--ink-soft) 30%, transparent 32%); vertical-align: middle; }
+
+/* The game is landscape only; an upright phone gets a hint instead of a squeezed picture. */
+#rotate { display: none; z-index: 100; }
+@media (orientation: portrait) {
+  .touch #rotate { display: grid; }
+}
+
+/* ---- Short screens (phones held sideways, small windows) ------------------------------------- */
+
+@media (max-height: 540px) {
+  #menu { padding-left: max(calc(var(--u) * 4), env(safe-area-inset-left)); }
+  .menu-column { gap: calc(var(--u) * .8); max-width: 100%; }
+  .logo { font-size: calc(var(--u) * 3.6); }
+  #menu .tagline { display: none; }
+  .menu-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(100%, calc(var(--u) * 56)); }
+  .menu-buttons > :first-child { grid-column: 1 / -1; }
+  .menu-buttons > .big:not(:first-child) { font-size: calc(var(--u) * 1.7); }
+  .panel { max-height: calc(100% - var(--u) * 2); padding: calc(var(--u) * 2) calc(var(--u) * 2.6); overflow-y: auto; }
+  .panel h2 { font-size: calc(var(--u) * 2.6); margin-bottom: calc(var(--u) * .6); }
+  .level, .card { min-height: calc(var(--u) * 11); }
+  .card img { height: calc(var(--u) * 5); }
+  .field { margin: calc(var(--u) * .6) 0; }
+  .row { margin-top: calc(var(--u) * 1); }
+  #result-art { width: calc(var(--u) * 20); }
+  .result .stars { font-size: calc(var(--u) * 3.4); margin: calc(var(--u) * .4) 0; }
+}
+

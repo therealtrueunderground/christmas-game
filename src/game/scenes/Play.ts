@@ -1,6 +1,6 @@
 ﻿// One round. The simulation runs at a fixed 60 Hz; this scene feeds it input and draws the result.
 import Phaser from 'phaser';
-import { VIEW, WORLD } from '../../config/hall';
+import { WORLD } from '../../config/hall';
 import { createFrameClock, advanceFrame, type FrameClock } from '../../sim/frameClock';
 import type { World } from '../../sim/types';
 import type { UpgradeId } from '../../sim/upgrades';
@@ -29,9 +29,6 @@ export type PlayHost = {
 };
 
 export type PlayData = { options: SessionOptions; host: PlayHost };
-
-/** How far the camera can look down the hall (it is taller than the screen). */
-const CAMERA_TRAVEL = WORLD.height - VIEW.height;
 
 export class Play extends Phaser.Scene {
   private world!: World;
@@ -64,7 +61,7 @@ export class Play extends Phaser.Scene {
   create() {
     const world = this.world;
     const camera = this.cameras.main.setBounds(0, 0, WORLD.width, WORLD.height).setRoundPixels(true);
-    camera.scrollY = CAMERA_TRAVEL / 2;
+    camera.setScroll((WORLD.width - camera.width) / 2, (WORLD.height - camera.height) / 2);
     this.hall = new HallView(this, world);
     this.snow = new SnowView(this, world);
     this.actors = new ActorsView(this, world);
@@ -136,12 +133,19 @@ export class Play extends Phaser.Scene {
     this.followPlayers(delta);
   }
 
-  /** The camera slides up and down to keep the Nutcrackers on screen; in the finale it looks up at the windows. */
+  /**
+   * The camera slides to keep the Nutcrackers on screen: up and down on wide screens, sideways on
+   * squarer ones (see viewFor). In the finale it looks up at the windows.
+   */
   private followPlayers(delta: number) {
     const players = this.world.players;
-    const middle = players.reduce((sum, p) => sum + p.y, 0) / players.length;
-    const target = this.finale ? 0 : Phaser.Math.Clamp(middle - VIEW.height / 2 - 40, 0, CAMERA_TRAVEL);
     const camera = this.cameras.main;
-    camera.scrollY += (target - camera.scrollY) * Math.min(1, delta / 250);
+    const travelX = WORLD.width - camera.width, travelY = WORLD.height - camera.height;
+    const middleX = players.reduce((sum, p) => sum + p.x, 0) / players.length;
+    const middleY = players.reduce((sum, p) => sum + p.y, 0) / players.length;
+    const targetX = this.finale ? travelX / 2 : Phaser.Math.Clamp(middleX - camera.width / 2, 0, travelX);
+    const targetY = this.finale ? 0 : Phaser.Math.Clamp(middleY - camera.height / 2 - 40, 0, travelY);
+    const ease = Math.min(1, delta / 250);
+    camera.setScroll(camera.scrollX + (targetX - camera.scrollX) * ease, camera.scrollY + (targetY - camera.scrollY) * ease);
   }
 }

@@ -14,6 +14,9 @@ import { levelUnlocked, readRecords, saveEndless, saveLevel } from '../records';
 import type { Play, PlayHost } from '../scenes/Play';
 import { readSettings, saveSettings, type Settings } from '../settings';
 import { Hud } from './Hud';
+import { android, keepScreenOn, minimizeApp } from '../android';
+import { menuBack } from '../input/menuBack';
+import { touchFirst } from '../device';
 
 type ScreenId = 'loading' | 'menu' | 'setup' | 'settings' | 'help' | 'credits' | 'records' | 'pause' | 'upgrade' | 'result';
 
@@ -41,6 +44,8 @@ export class App {
     { mode: 'campaign', level: 'first-shift', difficulty: 'normal', players: 1 };
   private current: SessionOptions | null = null;
   private readonly host: PlayHost;
+  private readonly nativeBack = menuBack(() => { this.clearBackHint(); minimizeApp(); });
+  private backTimer = 0;
 
   constructor(private readonly game: Phaser.Game) {
     setLanguage(this.settings.language);
@@ -67,6 +72,20 @@ export class App {
       },
     }, new AbortController().signal);
     window.addEventListener('blur', () => { if (this.playing()) this.pause(); });
+    // The game is played sideways; turning a phone upright covers it with a hint, so stop the clock.
+    window.matchMedia('(orientation: portrait)').addEventListener('change', event => {
+      if (touchFirst && event.matches && this.playing()) this.pause();
+    });
+    // Phones: one Nutcracker, and the help shows the on-screen controls instead of keys.
+    if (touchFirst) element('players').closest('.field')?.setAttribute('hidden', '');
+    if (android) {
+      window.addEventListener('workshop-back', () => this.handleAndroidBack());
+      window.addEventListener('workshop-app-state', event => {
+        this.clearBackHint();
+        if (!(event as CustomEvent<boolean>).detail && this.playing()) this.pause();
+      });
+      element('set-fullscreen').closest('.field')?.setAttribute('hidden', '');
+    }
     this.open('loading');
   }
 
@@ -95,6 +114,7 @@ export class App {
   }
 
   private open(id: ScreenId) {
+    this.clearBackHint();
     const previous = this.top();
     if (previous) previous.hidden = true;
     this.stack.push(id);
@@ -107,7 +127,8 @@ export class App {
     if (id === 'records') this.drawRecords();
     const screen = element(id);
     screen.hidden = false;
-    screen.querySelector<HTMLElement>('.button.big, .button, button')?.focus();
+    // preventScroll: a long panel (help, records) opens at its top, not scrolled to the focused button.
+    screen.querySelector<HTMLElement>('.button.big, .button, button')?.focus({ preventScroll: true });
   }
 
   private back() {
@@ -118,6 +139,7 @@ export class App {
   }
 
   private closeAll() {
+    this.clearBackHint();
     for (const id of this.stack) element(id).hidden = true;
     this.stack = [];
   }
@@ -128,6 +150,23 @@ export class App {
     if (id === 'pause') return this.resume();
     if (id === 'menu' || id === 'loading' || id === 'upgrade' || id === 'result') return;
     this.back();
+  }
+
+  private clearBackHint() {
+    clearTimeout(this.backTimer);
+    this.nativeBack.reset();
+    element('android-back-hint').hidden = true;
+  }
+
+  private handleAndroidBack() {
+    const screen = this.stack.at(-1);
+    if (screen === 'result') { this.toMenu(); return; }
+    if (screen !== 'menu') { this.escape(); return; }
+    const hint = element('android-back-hint');
+    hint.hidden = false;
+    this.nativeBack.press(performance.now());
+    clearTimeout(this.backTimer);
+    if (!hint.hidden) this.backTimer = window.setTimeout(() => this.clearBackHint(), 2000);
   }
 
   private bindButtons() {
@@ -198,6 +237,7 @@ export class App {
       this.drawSetup();
     });
     element('difficulty-text').textContent = t(`difficulty.${this.choice.difficulty}.text`);
+    if (touchFirst) this.choice.players = 1;
     this.segmented('players', [{ value: 1 as const, label: t('players.one') }, { value: 2 as const, label: t('players.two') }], this.choice.players, p => {
       this.choice.players = p;
       this.drawSetup();
@@ -270,9 +310,11 @@ export class App {
   private start(options: SessionOptions) {
     this.current = { ...options, seed: Math.floor(Math.random() * 2 ** 31) };
     this.closeAll();
+    this.hud.setPaused(false);
     this.audio.setPaused(false);
     this.game.scene.stop('play');
     this.game.scene.start('play', { options: this.current, host: this.host });
+    keepScreenOn(true);
   }
 
   private restart() {
@@ -282,17 +324,22 @@ export class App {
   private pause() {
     if (!this.playing()) return;
     this.game.scene.pause('play');
+    this.hud.setPaused(true);
     this.audio.setPaused(true);
+    keepScreenOn(false);
     this.open('pause');
   }
 
   private resume() {
     this.closeAll();
+    this.hud.setPaused(false);
     this.audio.setPaused(false);
     this.game.scene.resume('play');
+    keepScreenOn(true);
   }
 
   private toMenu() {
+    keepScreenOn(false);
     this.game.scene.stop('play');
     this.audio.stopMusic();
     this.audio.setPaused(false);
@@ -308,9 +355,10 @@ export class App {
       card.type = 'button';
       card.className = 'card';
       card.innerHTML = `<img alt="" src="${assetUrl(UPGRADE_ICONS[id])}"><b>${t(`upgrade.${id}`)}</b><small>${t(`upgrade.${id}.text`)}</small>`;
-      card.addEventListener('click', () => { choose(id); this.closeAll(); });
+      card.addEventListener('click', () => { choose(id); this.closeAll(); keepScreenOn(true); });
       return card;
     }));
+    keepScreenOn(false);
     this.open('upgrade');
   }
 
@@ -321,6 +369,7 @@ export class App {
   }
 
   private showResult(world: World) {
+    keepScreenOn(false);
     const won = world.phase === 'won';
     const bestCombo = Math.min(COMBO_CAP, world.combo.best);
     const stats: [StringKey, string][] = [

@@ -2,7 +2,7 @@
 <html lang="ru">
   <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#1d1426">
     <link rel="icon" type="image/png" href="assets/ui/icon_gift.png">
     <title>Щелкунчик и фабрика подарков</title>
@@ -31,6 +31,7 @@
             <button type="button" class="button" data-go="help" data-text="menu.help"></button>
             <button type="button" class="button" data-go="credits" data-text="menu.credits"></button>
           </nav>
+          <p id="android-back-hint" class="tagline" data-text="menu.androidBack" role="status" hidden></p>
         </div>
       </section>
 
@@ -81,7 +82,7 @@
           <p data-text="help.uses"></p>
           <p data-text="help.belt"></p>
           <p data-text="help.combo"></p>
-          <table class="keys">
+          <table class="keys keyboard-only">
             <thead><tr><th></th><th data-text="help.player1"></th><th data-text="help.player2"></th></tr></thead>
             <tbody>
               <tr><td data-text="help.move"></td><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></td></tr>
@@ -90,8 +91,17 @@
               <tr><td data-text="help.pause"></td><td colspan="2"><kbd>Esc</kbd> / <kbd>P</kbd></td></tr>
             </tbody>
           </table>
-          <p class="note" data-text="help.mouse"></p>
-          <p class="note" data-text="help.solo"></p>
+          <p class="note keyboard-only" data-text="help.mouse"></p>
+          <p class="note keyboard-only" data-text="help.solo"></p>
+          <table class="keys touch-help touch-only">
+            <tbody>
+              <tr><td><i class="stick-icon"></i></td><td data-text="help.touch.stick"></td></tr>
+              <tr><td><img src="assets/toys/gift_box.png" alt=""></td><td data-text="help.action"></td></tr>
+              <tr><td><img src="assets/fx/snowball.png" alt=""></td><td data-text="help.touch.snow"></td></tr>
+              <tr><td><kbd data-text="hud.pause"></kbd></td><td data-text="help.pause"></td></tr>
+            </tbody>
+          </table>
+          <p class="note touch-only" data-text="help.touch.aim"></p>
           <div class="row"><button type="button" class="button" data-back data-text="common.back"></button></div>
         </div>
       </section>
@@ -178,7 +188,11 @@
         </div>
       </section>
 
-      <noscript>Для игры нужен JavaScript.</noscript>
+      <section id="rotate" class="screen keyart" aria-live="polite">
+        <div class="panel narrow"><p class="lead" data-text="rotate.text"></p></div>
+      </section>
+
+      <noscript>Ойнау үшін JavaScript қос · Для игры нужен JavaScript · JavaScript is required to play</noscript>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -1,7 +1,9 @@
-// Interface language. To add one: copy ru.ts to kk.ts / en.ts, translate, and list it below.
+// Interface language. To add one: copy ru.ts, translate the values, and list it below.
+import { en } from './en';
+import { kk } from './kk';
 import { ru, type StringKey, type Strings } from './ru';
 
-const DICTIONARIES = { ru } satisfies Record<string, Strings>;
+const DICTIONARIES = { kk, ru, en } satisfies Record<string, Strings>;
 
 export type Language = keyof typeof DICTIONARIES;
 export const LANGUAGES = Object.keys(DICTIONARIES) as Language[];
@@ -12,6 +14,7 @@ let current: Strings = ru;
 export function setLanguage(language: Language) {
   current = DICTIONARIES[language];
   document.documentElement.lang = language;
+  document.title = current['game.title'];
   translatePage();
 }
 
