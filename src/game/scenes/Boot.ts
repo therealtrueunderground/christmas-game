@@ -1,6 +1,6 @@
 // Loads every picture once, then hands over to the menus.
 import Phaser from 'phaser';
-import { createAnimations, loadAssets } from '../assets';
+import { createAnimations, loadAssets, trimCutouts } from '../assets';
 import { FONT } from '../view/layers';
 
 type BootHooks = { progress: (share: number) => void; ready: () => void; failed: () => void };
@@ -22,6 +22,7 @@ export class Boot extends Phaser.Scene {
   async create() {
     if (this.failed) return this.hooks.failed();
     createAnimations(this);
+    trimCutouts(this);
     // Popups and player labels are drawn on the canvas, which cannot swap fonts later like HTML does.
     await document.fonts.load(`bold 16px ${FONT}`).catch(() => undefined);
     this.hooks.ready();
