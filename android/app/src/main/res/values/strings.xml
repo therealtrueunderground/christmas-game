@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Щелкунчик и фабрика подарков</string>
+    <string name="title_activity_main">Щелкунчик и фабрика подарков</string>
+    <string name="package_name">com.nutcracker.factory</string>
+    <string name="custom_url_scheme">com.nutcracker.factory</string>
+</resources>

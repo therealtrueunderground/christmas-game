@@ -21,14 +21,15 @@
 
 ## Как запустить
 
-Нужен Node.js 22 или новее.
+Нужен Node.js `^22.12.0 || >=24.0.0`.
 
 ```sh
-npm ci
 npm start
 ```
 
 Потом открой адрес, который появится в терминале (обычно http://127.0.0.1:5173).
+
+APK для Android 7.0+ — в GitHub Releases. Для локальной сборки нужны JDK 21 и Android SDK 36 с Build Tools 36.0.0. После `npm ci` запусти `npm run android:apk`. Файл: `android/app/build/outputs/apk/debug/app-debug.apk`.
 
 Ещё пригодится:
 - `npm test` — тесты игровой логики;
