@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { images, sounds, acceptsDimensions, frameIndex } from '../src/game/assets/manifest';
+import { designerImages, images, sounds, acceptsDimensions, frameIndex } from '../src/game/assets/manifest';
+import { designerFrame } from '../src/game/assets/designerPoses';
 
 test('the PNG inventory is unique and preserves the designer’s geometry', () => {
   const want = {
@@ -29,6 +30,15 @@ test('sheet validation accepts rows and rejects incomplete or fractional frames'
 });
 
 test('audio paths match the handoff exactly', () => {
-  expect(Object.keys(sounds).sort()).toEqual(['bgm-boss', 'bgm-workshop', 'sfx-boss-laugh', 'sfx-deliver', 'sfx-gold-deliver', 'sfx-hit', 'sfx-pack', 'sfx-pickup', 'sfx-snow-roll', 'sfx-steam', 'sfx-throw']);
+  expect(Object.keys(sounds).sort()).toEqual(['bgm-boss', 'bgm-workshop', 'sfx-boss-laugh', 'sfx-deliver', 'sfx-drift', 'sfx-drop-part', 'sfx-gold-deliver', 'sfx-hit', 'sfx-miss', 'sfx-pack', 'sfx-pack-done', 'sfx-pack-miss', 'sfx-pickup', 'sfx-slip', 'sfx-snow-roll', 'sfx-steal', 'sfx-steam', 'sfx-thaw', 'sfx-throw']);
   for (const [id, sound] of Object.entries(sounds)) expect(sound.path).toBe(`audio/${id}.mp3`);
+});
+
+test('authored poses use the designer’s timing, loop walks, and hold a completed throw', () => {
+  const textures = { exists: (key: string) => Object.hasOwn(designerImages, key) };
+  expect(designerFrame(textures, 'nut_walk', 105)).toEqual({ texture: 'chars_nutcracker_walk', frame: 1 });
+  expect(designerFrame(textures, 'nut_walk', 410)).toEqual({ texture: 'chars_nutcracker_walk', frame: 0 });
+  expect(designerFrame(textures, 'nut_throw', 300)).toEqual({ texture: 'chars_nutcracker_actions', frame: 2 });
+  expect(designerFrame(textures, 'king_walk', 180)).toEqual({ texture: 'chars_mouse_king', frame: 1 });
+  expect(designerFrame({ exists: () => false }, 'king_walk', 180)).toBeNull();
 });
