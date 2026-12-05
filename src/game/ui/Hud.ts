@@ -11,6 +11,7 @@ import { element } from '../dom';
 import type { Goal } from '../goals';
 import { keyName, type KeyLayout } from '../input/keyboard';
 import { PLAYER_CSS } from '../view/layers';
+import { touchFirst } from '../device';
 
 /** How far along the line an order is: parts, bench, belt, packing, window. */
 const STEP: Record<OrderStage, number> = { crate: 0, parts: 1, bench: 1, belt: 2, stolen: 2, floor: 2, toy: 3, table: 3, packing: 3, gift: 4 };
@@ -101,6 +102,12 @@ export class Hud {
   private drawHint(line: HTMLElement, goal: Goal | null) {
     line.hidden = !goal;
     if (!goal) return;
+    // On a phone the button to press is shown as its icon (see .hints in style.css), not a key name.
+    if (touchFirst) {
+      line.dataset.key = goal.key ?? '';
+      this.set(line, t(goal.text));
+      return;
+    }
     const key = goal.key === 'action' ? line.dataset.action : goal.key === 'snow' ? line.dataset.snow : '';
     this.set(line, `${key ? `[${key}] ` : ''}${t(goal.text)}`);
   }

@@ -64,6 +64,10 @@ export const ru = {
   'help.pause': 'Пауза',
   'help.mouse': 'Мышью: зажми левую кнопку и целься курсором.',
   'help.solo': 'Играешь один — работают обе раскладки.',
+  'help.touch.stick': 'Стик слева — ходить',
+  'help.touch.snow': 'Держи на куче снега и ходи — ком растёт. Отпусти — бросок',
+  'help.touch.aim': 'Ком летит туда, куда смотрит Щелкунчик, и сам доворачивает на ближайшую мышь, привод или Короля.',
+  'rotate.text': 'Поверни телефон горизонтально',
 
   'credits.title': 'Авторы',
   'credits.text': 'Игра сделана на рождественском хакатоне. Код — Phaser 3 и TypeScript. Графика — пиксельный набор команды. Шрифт Tiny5 (SIL OFL). Звуки — Kenney и авторы OpenGameArt (CC0). Музыка: «Jingle Bells 3», «Holiday Weasel» Kevin MacLeod (incompetech.com), лицензия Creative Commons: By Attribution 4.0. Полный список — в README.',

@@ -5,18 +5,21 @@ import { Play } from './game/scenes/Play';
 import { App } from './game/ui/App';
 import { android, bindAndroid } from './game/android';
 import { element } from './game/dom';
+import { touchFirst } from './game/device';
 import './style.css';
 
 let app: App | null = null;
 const lifetime = new AbortController();
 document.documentElement.classList.toggle('native-android', android);
+document.documentElement.classList.toggle('touch', touchFirst);
 
 const stage = element('stage');
 const view = () => viewFor(stage.clientWidth, stage.clientHeight);
 const start = view();
 
 const game = new Phaser.Game({
-  type: android ? Phaser.CANVAS : Phaser.AUTO,
+  // WebGL where the device has it (much faster on phones), canvas otherwise.
+  type: Phaser.AUTO,
   parent: 'playfield',
   backgroundColor: '#1d1426',
   width: start.width,

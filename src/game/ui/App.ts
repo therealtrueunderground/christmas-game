@@ -16,6 +16,7 @@ import { readSettings, saveSettings, type Settings } from '../settings';
 import { Hud } from './Hud';
 import { android, keepScreenOn, minimizeApp } from '../android';
 import { menuBack } from '../input/menuBack';
+import { touchFirst } from '../device';
 
 type ScreenId = 'loading' | 'menu' | 'setup' | 'settings' | 'help' | 'credits' | 'records' | 'pause' | 'upgrade' | 'result';
 
@@ -71,6 +72,12 @@ export class App {
       },
     }, new AbortController().signal);
     window.addEventListener('blur', () => { if (this.playing()) this.pause(); });
+    // The game is played sideways; turning a phone upright covers it with a hint, so stop the clock.
+    window.matchMedia('(orientation: portrait)').addEventListener('change', event => {
+      if (touchFirst && event.matches && this.playing()) this.pause();
+    });
+    // Phones: one Nutcracker, and the help shows the on-screen controls instead of keys.
+    if (touchFirst) element('players').closest('.field')?.setAttribute('hidden', '');
     if (android) {
       window.addEventListener('workshop-back', () => this.handleAndroidBack());
       window.addEventListener('workshop-app-state', event => {
@@ -120,7 +127,8 @@ export class App {
     if (id === 'records') this.drawRecords();
     const screen = element(id);
     screen.hidden = false;
-    screen.querySelector<HTMLElement>('.button.big, .button, button')?.focus();
+    // preventScroll: a long panel (help, records) opens at its top, not scrolled to the focused button.
+    screen.querySelector<HTMLElement>('.button.big, .button, button')?.focus({ preventScroll: true });
   }
 
   private back() {
@@ -229,6 +237,7 @@ export class App {
       this.drawSetup();
     });
     element('difficulty-text').textContent = t(`difficulty.${this.choice.difficulty}.text`);
+    if (touchFirst) this.choice.players = 1;
     this.segmented('players', [{ value: 1 as const, label: t('players.one') }, { value: 2 as const, label: t('players.two') }], this.choice.players, p => {
       this.choice.players = p;
       this.drawSetup();

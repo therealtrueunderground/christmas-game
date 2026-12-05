@@ -5,7 +5,7 @@ import type { PlayerInput } from '../../sim/types';
 import { element } from '../dom';
 import { KeyState, layoutsFor, type KeyLayout } from './keyboard';
 import { TouchPad } from './TouchPad';
-import { android } from '../android';
+import { touchFirst } from '../device';
 
 export class Controls {
   private readonly layouts: KeyLayout[];
@@ -28,7 +28,7 @@ export class Controls {
       this.mouseAim = true;
     });
     input.on('pointerup', (pointer: Phaser.Input.Pointer) => { if (!pointer.wasTouch) this.mouseHeld = false; });
-    this.touch = android || navigator.maxTouchPoints > 0 ? new TouchPad(element('touch')) : null;
+    this.touch = touchFirst ? new TouchPad(element('touch')) : null;
   }
 
   read(): PlayerInput[] {
