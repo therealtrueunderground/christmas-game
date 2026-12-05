@@ -1,0 +1,147 @@
+﻿// One round. The simulation runs at a fixed 60 Hz; this scene feeds it input and draws the result.
+import Phaser from 'phaser';
+import { VIEW, WORLD } from '../../config/hall';
+import { createFrameClock, advanceFrame, type FrameClock } from '../../sim/frameClock';
+import type { World } from '../../sim/types';
+import type { UpgradeId } from '../../sim/upgrades';
+import { chooseUpgrade, createWorld, finishFinale, stepWorld, type SessionOptions } from '../../sim/world';
+import type { GameAudio } from '../audio';
+import { nextGoal, type Goal } from '../goals';
+import { Controls } from '../input/Controls';
+import { layoutsFor } from '../input/keyboard';
+import type { Hud } from '../ui/Hud';
+import { ActorsView } from '../view/ActorsView';
+import { Effects } from '../view/Effects';
+import { Finale } from '../view/Finale';
+import { GoalMarkers } from '../view/GoalMarkers';
+import { HallView } from '../view/HallView';
+import { SnowView } from '../view/SnowView';
+
+/** What the round needs from the rest of the app (menus, HUD, sound). */
+export type PlayHost = {
+  hud: Hud;
+  audio: GameAudio;
+  hints: () => boolean;
+  stageLabel: (world: World) => string;
+  pause: () => void;
+  upgrade: (choices: readonly UpgradeId[], wave: number, choose: (id: UpgradeId) => void) => void;
+  finish: (world: World) => void;
+};
+
+export type PlayData = { options: SessionOptions; host: PlayHost };
+
+/** How far the camera can look down the hall (it is taller than the screen). */
+const CAMERA_TRAVEL = WORLD.height - VIEW.height;
+
+export class Play extends Phaser.Scene {
+  private world!: World;
+  private host!: PlayHost;
+  private clock: FrameClock = createFrameClock();
+  private controls!: Controls;
+  private hall!: HallView;
+  private actors!: ActorsView;
+  private snow!: SnowView;
+  private effects!: Effects;
+  private markers!: GoalMarkers;
+  private finale: Finale | null = null;
+  private goals: (Goal | null)[] = [];
+  private reported = false;
+  private offeredWave = 0;
+
+  constructor() {
+    super('play');
+  }
+
+  init({ options, host }: PlayData) {
+    this.world = createWorld(options);
+    this.host = host;
+    this.clock = createFrameClock();
+    this.finale = null;
+    this.reported = false;
+    this.offeredWave = 0;
+  }
+
+  create() {
+    const world = this.world;
+    const camera = this.cameras.main.setBounds(0, 0, WORLD.width, WORLD.height).setRoundPixels(true);
+    camera.scrollY = CAMERA_TRAVEL / 2;
+    this.hall = new HallView(this, world);
+    this.snow = new SnowView(this, world);
+    this.actors = new ActorsView(this, world);
+    this.markers = new GoalMarkers(this);
+    this.effects = new Effects(this, this.host.hud, this.hall, this.host.audio, { hitStop: ms => { this.clock.freeze = Math.max(this.clock.freeze, ms); } });
+    this.controls = new Controls(this, world.players.length as 1 | 2);
+    this.host.hud.show(this.host.stageLabel(world), layoutsFor(world.players.length as 1 | 2), world.players.length > 1);
+    this.host.audio.playMusic('music-workshop');
+    const resumed = () => { this.controls.reset(); this.clock.carry = 0; };
+    this.events.on(Phaser.Scenes.Events.RESUME, resumed);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.events.off(Phaser.Scenes.Events.RESUME, resumed);
+      this.controls.destroy();
+    });
+    this.draw(0);
+  }
+
+  /** Esc during play: skips the ending, otherwise opens the pause menu. */
+  escape() {
+    if (this.finale) return this.finale.skip();
+    const phase = this.world.phase;
+    if (phase === 'ready' || phase === 'play' || phase === 'loot') this.host.pause();
+  }
+
+  update(_time: number, delta: number) {
+    advanceFrame(this.clock, delta, () => this.step());
+    this.draw(delta);
+  }
+
+  private step() {
+    const world = this.world;
+    const inputs = this.controls.read();
+    if (this.finale && inputs.some(input => input.action)) this.finale.skip();
+    const before = { stage: world.stage, phase: world.phase };
+    const events = stepWorld(world, inputs);
+    this.effects.play(events, world);
+    if (world.stage !== before.stage || world.phase !== before.phase) this.host.hud.setStageLabel(this.host.stageLabel(world));
+
+    switch (world.phase) {
+      case 'upgrade':
+        if (this.offeredWave === world.wave) break;
+        this.offeredWave = world.wave;
+        this.host.upgrade(world.upgradeChoices, world.wave, id => {
+          chooseUpgrade(world, id);
+          this.host.hud.setStageLabel(this.host.stageLabel(world));
+        });
+        break;
+      case 'finale':
+        this.finale ??= new Finale(this, this.hall, this.host.hud, this.host.audio, () => finishFinale(world));
+        break;
+      case 'won': case 'lost':
+        if (this.reported) break;
+        this.reported = true;
+        this.time.delayedCall(900, () => this.host.finish(world));
+        break;
+    }
+  }
+
+  /** Draws the current state. Runs every display frame. */
+  private draw(delta: number) {
+    const world = this.world;
+    this.goals = world.players.map(player => nextGoal(world, player));
+    const hints = this.host.hints() || world.tutorial;
+    this.hall.sync(world);
+    this.snow.sync(world, id => (id === 0 && this.controls.aimingWithMouse ? this.controls.pointerInWorld() : null));
+    this.actors.sync(world);
+    this.markers.sync(this.goals, hints && !this.finale);
+    this.host.hud.update(world, this.goals, hints && !this.finale);
+    this.followPlayers(delta);
+  }
+
+  /** The camera slides up and down to keep the Nutcrackers on screen; in the finale it looks up at the windows. */
+  private followPlayers(delta: number) {
+    const players = this.world.players;
+    const middle = players.reduce((sum, p) => sum + p.y, 0) / players.length;
+    const target = this.finale ? 0 : Phaser.Math.Clamp(middle - VIEW.height / 2 - 40, 0, CAMERA_TRAVEL);
+    const camera = this.cameras.main;
+    camera.scrollY += (target - camera.scrollY) * Math.min(1, delta / 250);
+  }
+}
