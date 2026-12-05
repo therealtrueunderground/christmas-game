@@ -1,18 +1,27 @@
 <div align="center">
 
-# 🎄 Щелкунчик и фабрика подарков
+<img src=".github/readme/banner.webp" alt="Щелкунчик и фабрика подарков — Щелкунчик со снежком в руке на фоне новогодней фабрики игрушек" width="100%">
 
 **Лепи снег, сбивай мышей, выдавай подарки — и одолей Мышиного Короля.**
 
 Новогодняя игра, сделанная за 56 часов рождественского геймдев-хакатона.
 
+![Phaser 3](https://img.shields.io/badge/Phaser-3.90-c8342c?style=flat-square) ![TypeScript](https://img.shields.io/badge/TypeScript-5.9-1d1426?style=flat-square&logo=typescript&logoColor=ffd45a) ![Платформы](https://img.shields.io/badge/браузер_·_Android-игра-ffd45a?style=flat-square) ![Языки](https://img.shields.io/badge/қазақша_·_русский_·_English-3_языка-7bd36a?style=flat-square)
+
+**[▶ Запустить](#-как-запустить)** · **[📱 Скачать APK](https://github.com/therealtrueunderground/christmas-game/releases/latest)** · **[🎮 Управление](#-управление)**
+
 <img src=".github/readme/gameplay.webp" alt="Цех: Щелкунчик катает ком на куче снега, вверху слева заказ бабушки" width="860">
 
-`Phaser 3` · `TypeScript` · браузер и Android · қазақша / русский / English
-
-[▶ Запустить](#-как-запустить) · [📱 APK для Android](https://github.com/therealtrueunderground/christmas-game/releases) · [🎮 Управление](#-управление)
-
 </div>
+
+<table>
+<tr>
+<td align="center" width="25%"><img src="public/assets/fx/snowball.png" width="48" alt=""><br><b>Живой снег</b><br><sub>ком, сугроб, лужа, лёд и пар — у каждого своя роль</sub></td>
+<td align="center" width="25%"><img src="public/assets/toys/gift_box.png" width="48" alt=""><br><b>Фабрика в ритме</b><br><sub>собери, упакуй в такт, отдай в окно, пока клиент ждёт</sub></td>
+<td align="center" width="25%"><img src=".github/readme/miner.png" width="48" alt=""><br><b>Привет из Караганды</b><br><sub>шахтёр в очереди, золотой уголёк, терриконы за окном</sub></td>
+<td align="center" width="25%"><img src="public/assets/ui/icon_heart.png" width="48" alt=""><br><b>Три сердца</b><br><sub>три смены, Мышиный Король и бесконечный режим</sub></td>
+</tr>
+</table>
 
 ---
 
@@ -79,22 +88,24 @@
 
 ## 🚀 Как запустить
 
-Нужен Node.js `^22.12.0 || >=24.0.0`.
+**Windows:** дважды кликни `play.cmd` в папке игры. Скрипт сам поставит Node.js через winget, если его нет, при первом запуске установит пакеты, запустит локальный сервер и откроет игру в браузере. Чтобы выключить игру, закрой окно скрипта.
+
+**Любая система** с Node.js `^22.12.0 || >=24.0.0` — одна команда, она тоже ставит пакеты и открывает браузер:
 
 ```sh
 npm start
 ```
 
-Открой адрес из терминала (обычно http://127.0.0.1:5173).
+Игра сама выбирает язык по устройству: казахский, русский или английский, для остальных — английский. Поменять можно в «Настройках».
 
 | Команда | Что делает |
 | --- | --- |
 | `npm test` | тесты игровой логики |
 | `npm run verify` | проверка типов, тесты и сборка — запускаем перед каждым мержем |
-| `npm run build` | сборка в `dist/` (около 9 МБ, из них 3,6 МБ звук) для любого статического хостинга или itch.io |
+| `npm run build` | сборка в `dist/` (около 8 МБ, из них 1,2 МБ звук) для любого статического хостинга или itch.io |
 | `npm run android:apk` | debug-APK: `android/app/build/outputs/apk/debug/app-debug.apk` |
 
-**Android** 7.0 и новее. Готовый APK — в [GitHub Releases](https://github.com/therealtrueunderground/christmas-game/releases), его собирает GitHub Actions по тегу `v*`. Для локальной сборки нужны JDK 21 и Android SDK 36 с Build Tools 36.0.0.
+**Android** 7.0 и новее. Готовый `Nutcracker-and-the-Gift-Factory.apk` лежит в [последнем релизе](https://github.com/therealtrueunderground/christmas-game/releases/latest), его собирает GitHub Actions по тегу `v*`. Для локальной сборки нужны JDK 21 и Android SDK 36 с Build Tools 36.0.0. На телефоне приложение называется «Щелкунчик и фабрика подарков», если система на русском, и Nutcracker and the Gift Factory на других языках.
 
 ## 🧩 Как устроен код
 
@@ -117,7 +128,7 @@ src/
 ## 🛠️ Что ещё не готово
 
 - **Звук стоит послушать.** Все 13 звуков на месте, но подбирали их по описанию и замерам, а не на слух. Громкость правится полем `gain` в `SOUNDS` ([`src/game/audio.ts`](src/game/audio.ts)), файл можно заменить другим с тем же именем. Музыка не бесшовная, на стыке повтора может быть слышен шов.
-- **Персонаж прячется за мебелью целиком.** Высокие предметы зала рисуются поверх героев прямоугольными кусками фона. Ждём от художницы вырезки предметов с прозрачным фоном.
+- **Персонаж прячется за мебелью целиком.** Высокие предметы зала рисуются поверх героев прямоугольными кусками фона. Вырезки предметов с прозрачным фоном уже пришли в арт-паке 3 (`public/assets/env/cut/`), осталось подключить их в игре.
 - **Недостающий арт:** лужи (сейчас овалы, нарисованные кодом), отдельные кадры Короля, второй Щелкунчик, логотип.
 
 ## 📜 Чьё это всё
