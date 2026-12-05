@@ -357,8 +357,17 @@ html[lang="ru"] .logo .plaque { position: absolute; width: 1px; height: 1px; ove
 
 .cycle { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 1); margin: calc(var(--u) * 1) 0; font-size: calc(var(--u) * 2.4); color: var(--gold); }
 .cycle img { height: calc(var(--u) * 5); }
-.cycle .ice { height: calc(var(--u) * 3); border-radius: 999px; opacity: .8; border: 2px solid #d8f2ff; }
-.cycle .puddle { width: calc(var(--u) * 6); height: calc(var(--u) * 3); border-radius: 50%; background: #3d78c9aa; border: 2px solid #9cd2ff; }
+.cycle .puddle, .cycle .ice {
+  /* The same tint as in the hall (WATER_TINT / ICE_TINT in SnowView): the colour multiplied into the picture. */
+  width: calc(var(--u) * 8);
+  height: calc(var(--u) * 3);
+  background: url("/assets/fx/water_puddle.png") center / contain no-repeat, #8cc4ff;
+  background-blend-mode: multiply;
+  mask: url("/assets/fx/water_puddle.png") center / contain no-repeat;
+  -webkit-mask: url("/assets/fx/water_puddle.png") center / contain no-repeat;
+  image-rendering: pixelated;
+}
+.cycle .ice { background-image: url("/assets/fx/ice_patch.png"); background-color: #d8f2ff; mask-image: url("/assets/fx/ice_patch.png"); -webkit-mask-image: url("/assets/fx/ice_patch.png"); }
 
 table { width: 100%; border-collapse: collapse; margin: calc(var(--u) * 1) 0; }
 th, td { padding: calc(var(--u) * .5); border-bottom: 2px solid #4a2c32; text-align: left; }
@@ -464,6 +473,7 @@ ol.records .empty { list-style: none; color: var(--muted); }
 .ticket[data-mood="angry"] { animation: shake .3s infinite; }
 .ticket.stolen { outline: 4px solid var(--bad); }
 .ticket .face { width: calc(var(--u) * 5.2); height: calc(var(--u) * 5.2); border-radius: 6px; background: no-repeat; background-size: calc(var(--u) * 20.8) calc(var(--u) * 10.4); background-position: calc(var(--u) * -2.6) calc(var(--u) * -.6); background-color: #c9e3f0; image-rendering: pixelated; }
+.ticket[data-mood="angry"] .face { background-image: var(--angry) !important; background-size: calc(var(--u) * 10.4) calc(var(--u) * 10.4); }
 .ticket .toy { width: calc(var(--u) * 5.2); }
 .ticket .patience { grid-column: 1 / -1; height: calc(var(--u) * .9); border-radius: 4px; background: #0003; overflow: hidden; }
 .ticket .patience i { display: block; height: 100%; background: var(--good); transform-origin: left; transition: transform .2s linear, background .3s; }

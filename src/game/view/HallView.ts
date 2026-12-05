@@ -5,7 +5,7 @@ import type { Weather } from '../../config/modes';
 import { beltPoint, mood } from '../../sim/factory';
 import type { ClientId, Loot, Order, World } from '../../sim/types';
 import { COOLED_TICKS } from '../../sim/world';
-import { clientKey, cutoutKey, FRAME, toyKey } from '../assets';
+import { angryClientKey, clientKey, cutoutKey, FRAME, toyKey } from '../assets';
 import { DEPTH, Pool, standing } from './layers';
 
 /** Where a toy sits on the packing table and on the workbench (measured on the picture). */
@@ -135,10 +135,10 @@ export class HallView {
     if (this.happy) {
       this.client.setVisible(true).setTexture(clientKey(this.happy.client), FRAME.client.happy).clearTint().setX(CLIENT_SPOT.x);
     } else if (waiting) {
-      const feeling = mood(waiting, world.tick);
-      this.client.setVisible(true).setTexture(clientKey(waiting.client), FRAME.client.wait)
-        .setX(CLIENT_SPOT.x + (feeling === 'angry' ? Math.sin(now / 40) * 3 : 0));
-      if (feeling === 'angry') this.client.setTint(0xff9a8a); else this.client.clearTint();
+      // An angry customer frowns (the artist's angry picture) and fidgets.
+      const angry = mood(waiting, world.tick) === 'angry';
+      if (angry) this.client.setTexture(angryClientKey(waiting.client)); else this.client.setTexture(clientKey(waiting.client), FRAME.client.wait);
+      this.client.setVisible(true).clearTint().setX(CLIENT_SPOT.x + (angry ? Math.sin(now / 40) * 3 : 0));
     } else {
       this.client.setVisible(false);
     }

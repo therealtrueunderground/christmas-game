@@ -140,7 +140,7 @@ export class Hud {
   private createTicket(order: Order): Ticket {
     const root = document.createElement('div');
     root.className = `ticket${isGold(order.toy) ? ' gold' : ''}`;
-    root.innerHTML = `<span class="face" style="background-image:url(${assetUrl(`chars/client_${order.client}.png`)})"></span>`
+    root.innerHTML = `<span class="face" style="background-image:url(${assetUrl(`chars/client_${order.client}.png`)});--angry:url(${assetUrl(`chars/client_${order.client}_angry.png`)})"></span>`
       + `<img class="toy" alt="" src="${assetUrl(`toys/toy_${order.toy}.png`)}"><span class="patience"><i></i></span><span class="steps"></span>`;
     const steps = root.querySelector<HTMLElement>('.steps')!;
     const pips = Array.from({ length: STEPS }, () => steps.appendChild(document.createElement('i')));

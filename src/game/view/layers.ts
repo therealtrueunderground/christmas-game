@@ -22,7 +22,6 @@ export const FONT = '"Game", "Trebuchet MS", Verdana, sans-serif';
 /** Uniform colours: the second Nutcracker wears blue. */
 export const PLAYER_COLORS = [0xff5a4e, 0x5ab4ff] as const;
 export const PLAYER_CSS = ['#ff5a4e', '#5ab4ff'] as const;
-export const PLAYER_TINT = [0xffffff, 0xa9c8ff] as const;
 
 /** Depth for an object whose feet touch the floor at `y`. */
 export const standing = (y: number) => 100 + y;

@@ -5,11 +5,21 @@ import type { King, Mouse, Player, World } from '../../sim/types';
 import { FRAME, toyKey } from '../assets';
 import { TIMING } from '../../sim/king';
 import { EMERGE_TICKS } from '../../sim/mice';
-import { DEPTH, FONT, PLAYER_CSS, PLAYER_TINT, Pool, standing } from './layers';
+import { DEPTH, FONT, PLAYER_CSS, Pool, standing } from './layers';
 import { playerPose } from './pose';
 
 /** Characters are drawn a bit larger than the pack's 1:1 so the heroes read well next to the furniture. */
 const SCALE = 1.3;
+/** Each Nutcracker's pictures: the second one wears blue. Animation keys match the sheet keys. */
+type Skin = { idle: string; walk: string; actions: string; push: string | null };
+const SKINS: readonly Skin[] = [
+  { idle: 'nutcracker-idle', walk: 'nutcracker-walk', actions: 'nutcracker-actions', push: 'nutcracker-push' },
+  // There is no blue pushing sheet yet, so the blue Nutcracker walks while he rolls a ball.
+  { idle: 'nutcracker-blue-idle', walk: 'nutcracker-blue-walk', actions: 'nutcracker-blue-actions', push: null },
+];
+
+/** In mouse_king_dash_wide.png the King's feet are at 39% of the width, the sword sticking out ahead. */
+const LUNGE_FEET = .39;
 const CARRY_HEIGHT = 200;
 const KING_FADE_MS = 600;
 
@@ -32,7 +42,7 @@ export class ActorsView {
     const coop = world.players.length > 1;
     this.players = world.players.map(player => ({
       shadow: scene.add.ellipse(0, 0, 80, 26, 0x000000, .28),
-      body: scene.add.sprite(player.x, player.y, 'nutcracker-idle').setOrigin(.5, .95).setScale(SCALE).setTint(PLAYER_TINT[player.id]),
+      body: scene.add.sprite(player.x, player.y, SKINS[player.id]!.idle).setOrigin(.5, .95).setScale(SCALE),
       item: scene.add.image(0, 0, 'gift').setScale(.55).setVisible(false),
       label: coop ? scene.add.text(0, 0, `P${player.id + 1}`, { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: '#ffffff',
         stroke: PLAYER_CSS[player.id], strokeThickness: 6 }).setOrigin(.5, 1) : null,
@@ -63,15 +73,18 @@ export class ActorsView {
     if (Math.abs(player.facing.x) > .2) s.facing = player.facing.x < 0 ? -1 : 1;
     const moving = Math.hypot(player.vx, player.vy) > .6;
     const pose = playerPose(player, moving);
+    const skin = SKINS[player.id]!;
 
     body.setPosition(player.x, player.y).setFlipX(s.facing < 0).setDepth(standing(player.y)).setAngle(0);
-    if (pose.kind === 'walk') {
-      body.play('nutcracker-walk', true);
-    } else if (pose.kind === 'idle') {
-      body.stop().setTexture('nutcracker-idle');
-      if (pose.wobble) body.setAngle(Math.sin(this.scene.time.now / 50) * 8);
+    if (pose.kind === 'push' && skin.push) {
+      if (pose.moving) body.play(skin.push, true); else body.stop().setTexture(skin.push, 0);
+    } else if (pose.kind === 'walk' || (pose.kind === 'push' && pose.moving)) {
+      body.play(skin.walk, true);
+    } else if (pose.kind === 'idle' || pose.kind === 'push') {
+      body.stop().setTexture(skin.idle);
+      if (pose.kind === 'idle' && pose.wobble) body.setAngle(Math.sin(this.scene.time.now / 50) * 8);
     } else {
-      body.stop().setTexture('nutcracker-actions', pose.frame);
+      body.stop().setTexture(skin.actions, pose.frame);
       if (pose.bob) body.y -= Math.abs(Math.sin(this.scene.time.now / 70)) * 6;
     }
     shadow.setPosition(player.x, player.y).setDepth(standing(player.y) - 1);
@@ -145,35 +158,35 @@ export class ActorsView {
     if (!visible) return;
 
     const now = this.scene.time.now;
-    this.king.setPosition(king.x, king.y).setFlipX(king.facing < 0).setDepth(standing(king.y)).setAngle(0).setAlpha(1);
+    this.king.setPosition(king.x, king.y).setFlipX(king.facing < 0).setDepth(standing(king.y)).setAngle(0).setAlpha(1).setOrigin(.5, .95);
     this.kingShadow.setPosition(king.x, king.y).setDepth(standing(king.y) - 1);
     switch (king.phase) {
       case 'enter':
-        this.king.stop().setFrame(FRAME.king.walkA).setAlpha(Math.min(1, .2 + 1 - king.timer / TIMING.enter));
+        this.king.stop().setTexture('king', FRAME.king.walkA).setAlpha(Math.min(1, .2 + 1 - king.timer / TIMING.enter));
         break;
       case 'stalk': case 'recover':
         this.king.play('king-walk', true);
         break;
       case 'lever':
-        this.king.stop().setFrame(FRAME.king.lever);
+        this.king.stop().setTexture('king', FRAME.king.lever);
         break;
       case 'aim': {
-        // Wind-up: he shakes in place while a red lane shows where he will run.
-        this.king.stop().setFrame(FRAME.king.walkA).setX(king.x + Math.sin(now / 25) * 4);
+        // Wind-up: sword raised, he shakes in place while a red lane shows where he will run.
+        this.king.stop().setTexture('king-windup').setX(king.x + Math.sin(now / 25) * 4);
         const pulse = .25 + .2 * Math.sin(now / 80);
         g.lineStyle(70, 0xff3030, pulse).lineBetween(king.dashFrom.x, king.dashFrom.y, king.dashTo.x, king.dashTo.y);
         g.fillStyle(0xff3030, pulse + .15).fillCircle(king.dashTo.x, king.dashTo.y, 40);
         break;
       }
       case 'charge':
-        this.king.play('king-dash', true).setAngle(king.facing * 8);
+        this.king.stop().setTexture('king-lunge').setOrigin(king.facing < 0 ? 1 - LUNGE_FEET : LUNGE_FEET, .95);
         break;
       case 'stunned':
-        this.king.stop().setFrame(FRAME.king.stun);
+        this.king.stop().setTexture('king', FRAME.king.stun);
         this.dizzy.setPosition(king.x, king.y - 250);
         break;
       case 'defeated': {
-        this.king.stop().setFrame(FRAME.king.stun).setAlpha(.85);
+        this.king.stop().setTexture('king', FRAME.king.stun).setAlpha(.85);
         if (!leaving) break;
         // When the celebration starts he vanishes in a puff, so he does not lie in the middle of it.
         if (this.kingLeftAt === null) {

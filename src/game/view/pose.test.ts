@@ -23,8 +23,8 @@ describe('Nutcracker pose', () => {
     }
   }
 
-  test('rolling while walking plays the walk cycle, so only the drawn ball is seen', () => {
-    expect(playerPose(player({ charge: 30 }), true)).toEqual({ kind: 'walk' });
-    expect(playerPose(player({ charge: 30 }), false)).toEqual({ kind: 'idle', wobble: false });
+  test('rolling uses the pushing frames, which have no ball painted in, so only the drawn ball is seen', () => {
+    expect(playerPose(player({ charge: 30 }), true)).toEqual({ kind: 'push', moving: true });
+    expect(playerPose(player({ charge: 30 }), false)).toEqual({ kind: 'push', moving: false });
   });
 });
