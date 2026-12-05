@@ -1,24 +1,12 @@
 // The workshop itself: the painted hall, what is seen through its windows, the drive and the toys on the line.
 import Phaser from 'phaser';
-import { CLIENT_SPOT, DRIVE, DRIVE_FOOT, LEVER, OPEN_WINDOW, STATIONS, WORLD } from '../../config/hall';
+import { CLIENT_SPOT, CUTOUTS, DRIVE, DRIVE_FOOT, LEVER, OPEN_WINDOW, STATIONS, WORLD } from '../../config/hall';
 import type { Weather } from '../../config/modes';
 import { beltPoint, mood } from '../../sim/factory';
 import type { ClientId, Loot, Order, World } from '../../sim/types';
 import { COOLED_TICKS } from '../../sim/world';
-import { clientKey, FRAME, toyKey } from '../assets';
+import { clientKey, cutoutKey, FRAME, toyKey } from '../assets';
 import { DEPTH, Pool, standing } from './layers';
-
-/** Tall things painted on hall_bg. A cropped copy is drawn again at their base so characters can walk behind them. */
-const OCCLUDERS = [
-  { x: 180, y: 740, w: 285, h: 350, base: 1120 }, // tree
-  { x: 1028, y: 925, w: 292, h: 238, base: 1150 }, // boiler
-  { x: 1558, y: 672, w: 268, h: 140, base: 806 }, // upper shelf
-  { x: 1562, y: 830, w: 266, h: 146, base: 969 }, // lower shelf
-  { x: 1545, y: 1005, w: 180, h: 160, base: 1156 }, // throne
-  { x: 305, y: 425, w: 280, h: 220, base: 638 }, // workbench
-  { x: 1350, y: 455, w: 285, h: 195, base: 644 }, // packing table
-  { x: 118, y: 515, w: 178, h: 135, base: 644 }, // parts crate
-] as const;
 
 /** Where a toy sits on the packing table and on the workbench (measured on the picture). */
 const ON_TABLE = { x: 1440, y: 560 };
@@ -48,7 +36,8 @@ export class HallView {
     this.client = scene.add.sprite(CLIENT_SPOT.x, CLIENT_SPOT.y + 60, clientKey('girl'), FRAME.client.wait)
       .setOrigin(.5, 1).setDepth(DEPTH.behindGlass).setVisible(false);
     scene.add.image(0, 0, 'hall').setOrigin(0).setDepth(DEPTH.hall);
-    for (const o of OCCLUDERS) scene.add.image(0, 0, 'hall').setOrigin(0).setCrop(o.x, o.y, o.w, o.h).setDepth(standing(o.base));
+    // Furniture cut out of the hall, so characters walking behind it are hidden only by the furniture.
+    for (const cut of CUTOUTS) scene.add.image(cut.left, cut.top, cutoutKey(cut.id)).setOrigin(0).setDepth(standing(cut.base));
     this.addLights(weather);
 
     this.drive = scene.add.image(DRIVE.x, DRIVE_FOOT.y + 18, 'drive-running').setOrigin(.5, 1).setDepth(standing(DRIVE_FOOT.y));

@@ -92,3 +92,20 @@ export function onSnowPile(p: Point) {
   const dx = (p.x - SNOW_PILE.x) / SNOW_PILE.rx, dy = (p.y - SNOW_PILE.y) / SNOW_PILE.ry;
   return dx * dx + dy * dy <= 1;
 }
+
+/**
+ * Tall furniture cut out of hall_bg.png by the artist (public/assets/env/cut/, numbers from cutouts.json).
+ * Each is drawn again over the hall at its painted place, sorted by `base`, so whoever stands behind
+ * it is hidden only by the furniture itself and stays visible around it.
+ */
+export const CUTOUTS = [
+  { id: 'parts_crate', left: 127, top: 515, right: 295, bottom: 653, base: 644 },
+  { id: 'workbench', left: 309, top: 427, right: 576, bottom: 634, base: 638 },
+  { id: 'pack_table', left: 1357, top: 455, right: 1627, bottom: 680, base: 644 },
+  { id: 'shelf_top', left: 1559, top: 677, right: 1820, bottom: 809, base: 806 },
+  { id: 'shelf_bottom', left: 1567, top: 836, right: 1828, bottom: 971, base: 969 },
+  { id: 'boiler', left: 1032, top: 936, right: 1317, bottom: 1161, base: 1156 },
+  { id: 'throne', left: 1548, top: 1008, right: 1707, bottom: 1167, base: 1156 },
+  { id: 'tree', left: 176, top: 747, right: 563, bottom: 1173, base: 1150 },
+] as const;
+export type CutoutId = (typeof CUTOUTS)[number]['id'];

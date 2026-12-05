@@ -1,6 +1,7 @@
 // Every picture the game loads.
 // Furniture, belt, tree, boiler, holes and windows are painted into env/hall_bg.png and are not loaded separately.
 import type Phaser from 'phaser';
+import { CUTOUTS, type CutoutId } from '../config/hall';
 import type { ClientId, Toy } from '../sim/types';
 
 const IMAGES = {
@@ -65,12 +66,33 @@ export const FRAME = {
 
 export const toyKey = (toy: Toy) => `toy-${toy}` as const;
 export const clientKey = (client: ClientId) => `client-${client}` as const;
+export const cutoutKey = (id: CutoutId) => `cut-${id}` as const;
+const fullCutoutKey = (id: CutoutId) => `cut-${id}-full` as const;
 
 export const assetUrl = (path: string) => `assets/${path}`;
 
 export function loadAssets(scene: Phaser.Scene) {
   for (const [key, path] of Object.entries(IMAGES)) scene.load.image(key, assetUrl(path));
   for (const [key, [path, size]] of Object.entries(SHEETS)) scene.load.spritesheet(key, assetUrl(path), { frameWidth: size, frameHeight: size });
+  for (const cut of CUTOUTS) scene.load.image(fullCutoutKey(cut.id), assetUrl(`env/cut/${cut.id}.png`));
+}
+
+/**
+ * The cut-out files are the size of the whole hall and mostly empty. Keeping eight of them would
+ * cost about 80 MB of video memory, so only each piece of furniture's own rectangle is kept.
+ */
+export function trimCutouts(scene: Phaser.Scene) {
+  const textures = scene.textures;
+  for (const cut of CUTOUTS) {
+    if (textures.exists(cutoutKey(cut.id))) continue;
+    const width = cut.right - cut.left, height = cut.bottom - cut.top;
+    const piece = textures.createCanvas(cutoutKey(cut.id), width, height);
+    if (!piece) throw new Error(`Could not make a texture for the ${cut.id} cut-out`);
+    const full = textures.get(fullCutoutKey(cut.id)).getSourceImage() as CanvasImageSource;
+    piece.context.drawImage(full, cut.left, cut.top, width, height, 0, 0, width, height);
+    piece.refresh();
+    textures.remove(fullCutoutKey(cut.id));
+  }
 }
 
 export function createAnimations(scene: Phaser.Scene) {
