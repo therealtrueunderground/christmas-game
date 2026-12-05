@@ -1,0 +1,143 @@
+{
+ "panel": {
+  "size": [
+   96,
+   96
+  ],
+  "nine_slice": 24
+ },
+ "button_normal": {
+  "size": [
+   144,
+   54
+  ],
+  "nine_slice": 18
+ },
+ "button_square_normal": {
+  "size": [
+   66,
+   66
+  ],
+  "nine_slice": 18
+ },
+ "button_hover": {
+  "size": [
+   144,
+   54
+  ],
+  "nine_slice": 18
+ },
+ "button_square_hover": {
+  "size": [
+   66,
+   66
+  ],
+  "nine_slice": 18
+ },
+ "button_pressed": {
+  "size": [
+   144,
+   54
+  ],
+  "nine_slice": 18
+ },
+ "button_square_pressed": {
+  "size": [
+   66,
+   66
+  ],
+  "nine_slice": 18
+ },
+ "title_plaque": {
+  "size": [
+   600,
+   120
+  ]
+ },
+ "slider_track": {
+  "size": [
+   144,
+   18
+  ],
+  "nine_slice": 6
+ },
+ "slider_fill": {
+  "size": [
+   144,
+   18
+  ],
+  "nine_slice": 6
+ },
+ "slider_knob": {
+  "size": [
+   24,
+   33
+  ]
+ },
+ "toggle_on": {
+  "size": [
+   66,
+   33
+  ]
+ },
+ "toggle_off": {
+  "size": [
+   66,
+   33
+  ]
+ },
+ "icon_pause": {
+  "size": [
+   64,
+   64
+  ]
+ },
+ "icon_back": {
+  "size": [
+   64,
+   64
+  ]
+ },
+ "icon_timer": {
+  "size": [
+   64,
+   64
+  ]
+ },
+ "icon_score": {
+  "size": [
+   64,
+   64
+  ]
+ },
+ "icon_combo": {
+  "size": [
+   64,
+   64
+  ]
+ },
+ "icon_wave": {
+  "size": [
+   64,
+   64
+  ]
+ },
+ "icon_music": {
+  "size": [
+   64,
+   64
+  ]
+ },
+ "icon_music_off": {
+  "size": [
+   64,
+   64
+  ]
+ },
+ "icon_sound_off": {
+  "size": [
+   64,
+   64
+  ]
+ }
+}
