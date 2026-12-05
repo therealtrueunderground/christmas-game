@@ -58,6 +58,13 @@ export class HallView {
       ? scene.add.tileSprite(0, 0, scene.scale.width, scene.scale.height, 'fog').setOrigin(0).setScrollFactor(0)
         .setBlendMode(Phaser.BlendModes.ADD).setAlpha(.28).setDepth(DEPTH.overlay)
       : null;
+    // The blizzard covers the whole screen, whatever its shape (see viewFor).
+    if (this.fog) {
+      const fog = this.fog;
+      const fit = (size: Phaser.Structs.Size) => fog.setSize(size.width, size.height);
+      scene.scale.on(Phaser.Scale.Events.RESIZE, fit);
+      scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.scale.off(Phaser.Scale.Events.RESIZE, fit));
+    }
 
     this.toys = new Pool(
       order => scene.add.image(0, 0, toyKey(order.toy)).setOrigin(.5, .85),

@@ -3,7 +3,18 @@
 import type { Box, Circle, Point } from '../sim/geometry';
 
 export const WORLD = { width: 1920, height: 1280 } as const;
-export const VIEW = { width: 1920, height: 1080 } as const;
+
+/**
+ * The part of the hall the camera shows on a screen of the given shape. It always fills the screen:
+ * on wide screens the whole width of the hall is seen and the camera slides up and down, on squarer
+ * ones the whole height is seen and it slides sideways. One unit stays one pixel of the art.
+ */
+export function viewFor(screenWidth: number, screenHeight: number) {
+  const aspect = screenWidth > 0 && screenHeight > 0 ? screenWidth / screenHeight : 16 / 9;
+  return aspect >= WORLD.width / WORLD.height
+    ? { width: WORLD.width, height: Math.round(WORLD.width / aspect) }
+    : { width: Math.round(WORLD.height * aspect), height: WORLD.height };
+}
 
 /** Walkable floor. The back wall ends at y = 430. */
 export const FLOOR: Box = { left: 40, top: 430, right: 1880, bottom: 1270 };

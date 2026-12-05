@@ -44,13 +44,11 @@ html, body {
 img { image-rendering: pixelated; }
 [hidden] { display: none !important; }
 
-/* The game area keeps 16:9 so the HUD stays on top of the playfield on any window shape. */
+/* The game fills the whole window: the camera shows as much of the hall as the screen's shape allows
+   (viewFor in config/hall.ts), so there are no empty bars around it. */
 #stage {
   position: fixed;
   inset: 0;
-  margin: auto;
-  width: min(100vw, 177.78vh);
-  height: min(100vh, 56.25vw);
   display: grid;
   place-items: center;
   overflow: hidden;
