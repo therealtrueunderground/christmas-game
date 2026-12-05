@@ -33,7 +33,7 @@ npm start
 Ещё пригодится:
 - `npm test` — тесты игровой логики;
 - `npm run verify` — проверка типов, тесты и сборка. Запускаем перед каждым мержем;
-- `npm run build` — сборка в папку `dist/`. Её можно залить на любой статический хостинг или на itch.io, весит около 5 МБ.
+- `npm run build` — сборка в папку `dist/`. Её можно залить на любой статический хостинг или на itch.io, весит около 9 МБ, из них 3 МБ музыка.
 
 ## Режимы
 
@@ -77,7 +77,7 @@ src/
 
 ## Что ещё не готово
 
-- **Звук.** Пока вместо него короткие синтезированные заглушки. Чтобы подключить настоящий звук, положи файл по пути из `SOUNDS` в [src/game/audio.ts](src/game/audio.ts), например `public/assets/audio/throw.mp3`. Код трогать не нужно.
+- **Звук надо послушать.** Все 13 звуков на месте, но подбирали их по описанию и замерам, а не на слух. Если какой-то звучит громко или не к месту, громкость правится полем `gain` в `SOUNDS` в [src/game/audio.ts](src/game/audio.ts), а сам файл можно просто заменить другим с тем же именем. Музыка не делалась как бесшовная петля, так что на стыке повтора может быть слышен шов.
 - **Казахский и английский.** Скопируй `src/i18n/ru.ts`, переведи и добавь язык в `src/i18n/index.ts`. Переключатель в настройках появится сам.
 - **Недостающий арт:** лужи, отдельные кадры Короля, второй Щелкунчик, логотип. Полный список и что за что отвечает — в [docs/art/ASSET_MAP.md](docs/art/ASSET_MAP.md).
 
@@ -91,4 +91,27 @@ src/
 | Движок | [Phaser 3](https://phaser.io) | MIT |
 | Графика (`public/assets/`, `docs/art/full_art_pack.zip`) | пиксельный набор нашей команды | **уточнить у художника и вписать сюда** |
 | Шрифт Tiny5 (`public/assets/fonts/game.ttf`) | [Gissio/font_tiny5](https://github.com/Gissio/font_tiny5) через [Google Fonts](https://fonts.google.com/specimen/Tiny5) | SIL OFL 1.1, текст лицензии в `public/assets/fonts/OFL.txt` |
-| Звуки и музыка | пока нет. Когда добавите, впишите сюда источник и лицензию (подойдут CC0 или CC BY) | — |
+
+### Звуки и музыка
+
+Все файлы лежат в `public/assets/audio/`. Мы их обрезали (убрали тишину в начале, укоротили длинные), выровняли по громкости, а смех и два джингла сдвинули по высоте. Сами звуки не перерисовывали.
+
+| Файл | Что это | Откуда | Автор | Лицензия |
+| --- | --- | --- | --- | --- |
+| `music-workshop.mp3` | Jingle Bells 3 | [incompetech.com](https://incompetech.com/music/royalty-free/music.html) | Kevin MacLeod | CC BY 4.0 |
+| `music-king.mp3` | Holiday Weasel | [incompetech.com](https://incompetech.com/music/royalty-free/music.html) | Kevin MacLeod | CC BY 4.0 |
+| `roll.mp3` | footstep_snow_001 | [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | CC0 |
+| `throw.mp3` | swish-9 | [Swishes Sound Pack](https://opengameart.org/content/swishes-sound-pack) | artisticdude | CC0 |
+| `hit.mp3` | impactSoft_medium_001 | [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | CC0 |
+| `steam.mp3` | steam hisses, Marker #1 | [Steam release sounds](https://opengameart.org/content/steam-release-sounds) | bart | CC0 |
+| `freeze.mp3` | ice | [Ice spells](https://opengameart.org/content/ice-spells) | bart | CC0 |
+| `pack.mp3` | bookFlip3 | [RPG Audio](https://kenney.nl/assets/rpg-audio) | Kenney | CC0 |
+| `pickup.mp3` | drop_002 | [Interface Sounds](https://kenney.nl/assets/interface-sounds) | Kenney | CC0 |
+| `deliver.mp3` | pleasing-bell | [Pleasing Bell Sound Effect](https://opengameart.org/content/pleasing-bell-sound-effect) | Spring Spring | CC0 |
+| `fail.mp3` | jingles_STEEL00 | [Music Jingles](https://kenney.nl/assets/music-jingles) | Kenney | CC0 |
+| `king-laugh.mp3` | laugh-evil-1 | [Evil Laugh](https://opengameart.org/content/evil-laugh) | AntumDeluge | CC0 |
+| `win.mp3` | jingles_STEEL02 | [Music Jingles](https://kenney.nl/assets/music-jingles) | Kenney | CC0 |
+
+Для музыки CC BY требует указать автора. Строка, которую мы пишем и здесь, и на экране «Авторы» в игре:
+
+> "Jingle Bells 3", "Holiday Weasel" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. http://creativecommons.org/licenses/by/4.0/

@@ -1,24 +1,30 @@
-// Sound. The team is still choosing recordings: until a file exists under public/assets/audio/,
-// each sound falls back to a short synthesized placeholder built from `notes`.
+// Sound. Recordings live in public/assets/audio/ (sources and licenses in README). The files are
+// already trimmed and levelled, so `gain` only balances them against each other. If a file is
+// missing, the sound falls back to a short synthesized placeholder built from `notes`.
 import { assetUrl } from './assets';
 
 type SoundSpec = { path: string; notes: readonly number[]; beat: number; gain: number; wave: OscillatorType; music?: true };
 
 export const SOUNDS = {
-  'music-workshop': { path: 'audio/music-workshop.mp3', notes: [262, 330, 392, 0, 349, 330, 294, 0, 262, 349, 392, 0, 330, 294, 262, 0], beat: .34, gain: .5, wave: 'sine', music: true },
-  'music-king': { path: 'audio/music-king.mp3', notes: [147, 0, 147, 175, 139, 0, 110, 131], beat: .26, gain: .5, wave: 'triangle', music: true },
-  roll: { path: 'audio/roll.mp3', notes: [220, 280, 390], beat: .06, gain: .5, wave: 'triangle' },
-  throw: { path: 'audio/throw.mp3', notes: [510, 310, 160], beat: .055, gain: .6, wave: 'triangle' },
+  'music-workshop': { path: 'audio/music-workshop.mp3', notes: [262, 330, 392, 0, 349, 330, 294, 0, 262, 349, 392, 0, 330, 294, 262, 0], beat: .34, gain: 1, wave: 'sine', music: true },
+  'music-king': { path: 'audio/music-king.mp3', notes: [147, 0, 147, 175, 139, 0, 110, 131], beat: .26, gain: 1, wave: 'triangle', music: true },
+  roll: { path: 'audio/roll.mp3', notes: [220, 280, 390], beat: .06, gain: .6, wave: 'triangle' },
+  throw: { path: 'audio/throw.mp3', notes: [510, 310, 160], beat: .055, gain: .8, wave: 'triangle' },
   hit: { path: 'audio/hit.mp3', notes: [178, 94, 0, 520], beat: .065, gain: 1, wave: 'triangle' },
-  steam: { path: 'audio/steam.mp3', notes: [730, 678, 590], beat: .095, gain: .4, wave: 'sine' },
-  freeze: { path: 'audio/freeze.mp3', notes: [1320, 1760, 2093], beat: .05, gain: .35, wave: 'sine' },
-  pack: { path: 'audio/pack.mp3', notes: [330, 440, 660], beat: .1, gain: .7, wave: 'sine' },
-  pickup: { path: 'audio/pickup.mp3', notes: [178, 120], beat: .041, gain: 1, wave: 'triangle' },
-  deliver: { path: 'audio/deliver.mp3', notes: [390, 495, 580, 780], beat: .115, gain: .7, wave: 'triangle' },
-  fail: { path: 'audio/fail.mp3', notes: [330, 262, 196], beat: .14, gain: .6, wave: 'triangle' },
-  king: { path: 'audio/king-laugh.mp3', notes: [230, 170, 0, 205, 145, 0, 170, 110], beat: .075, gain: .7, wave: 'triangle' },
-  win: { path: 'audio/win.mp3', notes: [523, 659, 784, 1047], beat: .16, gain: .7, wave: 'sine' },
+  steam: { path: 'audio/steam.mp3', notes: [730, 678, 590], beat: .095, gain: .7, wave: 'sine' },
+  freeze: { path: 'audio/freeze.mp3', notes: [1320, 1760, 2093], beat: .05, gain: .8, wave: 'sine' },
+  pack: { path: 'audio/pack.mp3', notes: [330, 440, 660], beat: .1, gain: .9, wave: 'sine' },
+  pickup: { path: 'audio/pickup.mp3', notes: [178, 120], beat: .041, gain: .7, wave: 'triangle' },
+  deliver: { path: 'audio/deliver.mp3', notes: [390, 495, 580, 780], beat: .115, gain: 1, wave: 'triangle' },
+  fail: { path: 'audio/fail.mp3', notes: [330, 262, 196], beat: .14, gain: .9, wave: 'triangle' },
+  king: { path: 'audio/king-laugh.mp3', notes: [230, 170, 0, 205, 145, 0, 170, 110], beat: .075, gain: 1, wave: 'triangle' },
+  win: { path: 'audio/win.mp3', notes: [523, 659, 784, 1047], beat: .16, gain: 1, wave: 'sine' },
 } as const satisfies Record<string, SoundSpec>;
+
+/** Music sits under the effects. Settings sliders scale these. */
+const BUS_LEVEL = { music: .7, effects: 1 };
+/** Synthesized placeholders are full-scale tones, far louder than the recordings, so they are turned down. */
+const PLACEHOLDER_LEVEL = { music: .07, effects: .12 };
 
 export type SoundId = keyof typeof SOUNDS;
 
@@ -52,8 +58,8 @@ export class GameAudio {
   }
 
   private applyVolumes() {
-    if (this.musicBus) this.musicBus.gain.value = this.volumes.music * .05;
-    if (this.effectsBus) this.effectsBus.gain.value = this.volumes.effects * .12;
+    if (this.musicBus) this.musicBus.gain.value = this.volumes.music * BUS_LEVEL.music;
+    if (this.effectsBus) this.effectsBus.gain.value = this.volumes.effects * BUS_LEVEL.effects;
   }
 
   setPaused(paused: boolean) {
@@ -113,7 +119,8 @@ export class GameAudio {
 }
 
 /** A placeholder tone sequence: one note per beat with a soft attack and decay. */
-function synthesize(context: AudioContext, { notes, beat, wave }: SoundSpec): AudioBuffer {
+function synthesize(context: AudioContext, { notes, beat, wave, music }: SoundSpec): AudioBuffer {
+  const level = music ? PLACEHOLDER_LEVEL.music : PLACEHOLDER_LEVEL.effects;
   const frames = Math.max(1, Math.round(beat * context.sampleRate));
   const buffer = context.createBuffer(1, notes.length * frames, context.sampleRate);
   const samples = buffer.getChannelData(0);
@@ -124,7 +131,7 @@ function synthesize(context: AudioContext, { notes, beat, wave }: SoundSpec): Au
       const position = frame / frames;
       const envelope = Math.min(position * 20, 1) * (1 - position) ** 2;
       const tone = wave === 'triangle' ? 1 - 4 * Math.abs(phase - .5) : Math.sin(phase * Math.PI * 2);
-      samples[note * frames + frame] = tone * envelope;
+      samples[note * frames + frame] = tone * envelope * level;
     }
   });
   return buffer;

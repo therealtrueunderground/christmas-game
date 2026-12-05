@@ -65,7 +65,7 @@ export const ru = {
   'help.solo': 'Играешь один — работают обе раскладки.',
 
   'credits.title': 'Авторы',
-  'credits.text': 'Игра сделана на рождественском хакатоне. Код — Phaser 3 и TypeScript. Графика — пиксельный набор команды. Источники и лицензии — в README.',
+  'credits.text': 'Игра сделана на рождественском хакатоне. Код — Phaser 3 и TypeScript. Графика — пиксельный набор команды. Шрифт Tiny5 (SIL OFL). Звуки — Kenney и авторы OpenGameArt (CC0). Музыка: «Jingle Bells 3», «Holiday Weasel» Kevin MacLeod (incompetech.com), лицензия Creative Commons: By Attribution 4.0. Полный список — в README.',
 
   'pause.title': 'Пауза',
   'pause.resume': 'Продолжить',

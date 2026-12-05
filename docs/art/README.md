@@ -17,7 +17,7 @@
 | sprites/clients.png 96x96 | calm, impatient, angry, happy |
 | ui/panel-frames.png 96x96 | order-frame, snow-icon, action-icon, complete-icon |
 
-Звуков пока нет (будут позже), сработают заглушки-осцилляторы.
+Звуки и музыка лежат отдельно, в `public/assets/audio/` (источники в README проекта).
 
 ## Что стоит поменять в коде
 1. **Позиции станций.** На `workshop-floor.png` верстак, лента, стол упаковки, стеллажи, ёлка, котёл и норы уже нарисованы.
