@@ -5,6 +5,8 @@ import { FRAME } from '../assets';
 export type Pose =
   | { kind: 'idle'; wobble: boolean }
   | { kind: 'walk' }
+  /** Rolling a ball: the pushing frames, which have no ball painted in. */
+  | { kind: 'push'; moving: boolean }
   | { kind: 'action'; frame: number; bob: boolean };
 
 /**
@@ -18,5 +20,6 @@ export function playerPose(player: Pick<Player, 'stun' | 'work' | 'throwTicks' |
   if (player.work?.kind === 'assemble') return { kind: 'action', frame: FRAME.nutcracker.hammer, bob: true };
   if (player.work?.kind === 'pack') return { kind: 'action', frame: FRAME.nutcracker.hammer, bob: false };
   if (player.throwTicks) return { kind: 'action', frame: FRAME.nutcracker.throw, bob: false };
+  if (player.charge) return { kind: 'push', moving };
   return moving ? { kind: 'walk' } : { kind: 'idle', wobble: false };
 }

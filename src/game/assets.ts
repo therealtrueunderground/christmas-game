@@ -17,6 +17,15 @@ const IMAGES = {
   lever: 'props/lever.png',
   'gift-pile': 'props/gift_pile.png',
   'nutcracker-idle': 'chars/nutcracker_idle.png',
+  'nutcracker-blue-idle': 'chars/nutcracker_blue_idle.png',
+  'king-windup': 'chars/mouse_king_windup.png',
+  'king-lunge': 'chars/mouse_king_dash_wide.png',
+  'client-girl-angry': 'chars/client_girl_angry.png',
+  'client-boy-angry': 'chars/client_boy_angry.png',
+  'client-miner-angry': 'chars/client_miner_angry.png',
+  'client-grandma-angry': 'chars/client_grandma_angry.png',
+  puddle: 'fx/water_puddle.png',
+  'ice-patch': 'fx/ice_patch.png',
   snowball: 'fx/snowball.png',
   drift: 'fx/snow_drift.png',
   ice: 'fx/ice_trail.png',
@@ -43,6 +52,9 @@ const IMAGES = {
 const SHEETS = {
   'nutcracker-walk': ['chars/nutcracker_walk.png', 160],
   'nutcracker-actions': ['chars/nutcracker_actions.png', 160],
+  'nutcracker-push': ['chars/nutcracker_push.png', 160],
+  'nutcracker-blue-walk': ['chars/nutcracker_blue_walk.png', 160],
+  'nutcracker-blue-actions': ['chars/nutcracker_blue_actions.png', 160],
   thief: ['chars/mouse_thief.png', 96],
   saboteur: ['chars/mouse_saboteur.png', 96],
   king: ['chars/mouse_king.png', 224],
@@ -66,6 +78,7 @@ export const FRAME = {
 
 export const toyKey = (toy: Toy) => `toy-${toy}` as const;
 export const clientKey = (client: ClientId) => `client-${client}` as const;
+export const angryClientKey = (client: ClientId) => `client-${client}-angry` as const;
 export const cutoutKey = (id: CutoutId) => `cut-${id}` as const;
 const fullCutoutKey = (id: CutoutId) => `cut-${id}-full` as const;
 
@@ -100,8 +113,9 @@ export function createAnimations(scene: Phaser.Scene) {
   const make = (key: string, sheet: ImageKey, frames: number[], frameRate: number) =>
     anims.exists(key) || anims.create({ key, frames: anims.generateFrameNumbers(sheet, { frames }), frameRate, repeat: -1 });
   make('nutcracker-walk', 'nutcracker-walk', [0, 1, 2, 3], 10);
+  make('nutcracker-blue-walk', 'nutcracker-blue-walk', [0, 1, 2, 3], 10);
+  make('nutcracker-push', 'nutcracker-push', [0, 1, 2, 3], 8);
   make('thief-run', 'thief', [FRAME.thief.runA, FRAME.thief.runB], 10);
   make('saboteur-step', 'saboteur', [FRAME.saboteur.stepA, FRAME.saboteur.stepB], 8);
   make('king-walk', 'king', [FRAME.king.walkA, FRAME.king.walkB], 5);
-  make('king-dash', 'king', [FRAME.king.walkA, FRAME.king.walkB], 14);
 }

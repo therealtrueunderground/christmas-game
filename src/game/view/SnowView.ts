@@ -1,9 +1,8 @@
 ﻿// The twist on screen: snowballs in hands and in flight, drifts, puddles and ice.
-// Puddles have no picture in the art pack yet, so they are drawn as soft ellipses.
 import Phaser from 'phaser';
 import { distance } from '../../sim/geometry';
 import { BIG_BALL, FREEZE_AFTER, throwPreview, WATER_LIFE } from '../../sim/snow';
-import type { Ball, Drift, Ice, World } from '../../sim/types';
+import type { Ball, Drift, Ice, Water, World } from '../../sim/types';
 import { aimFor } from '../../sim/world';
 import { DEPTH, PLAYER_COLORS, Pool, standing } from './layers';
 
@@ -14,19 +13,27 @@ const DRIFT_ART = 110;
 const FLIGHT = 46;
 const ICE_ART = { width: 128, height: 48 };
 const ICE_ALPHA = .55;
+/** The puddle's width inside water_puddle.png and ice_patch.png. */
+const PUDDLE_ART = 246;
+/**
+ * As drawn, the artist's puddle and ice read as snow on the warm floor, so they are tinted:
+ * water a clear blue, ice a pale blue, both different from a white snowdrift.
+ */
+const WATER_TINT = 0x8cc4ff;
+const ICE_TINT = 0xd8f2ff;
 
 export class SnowView {
   private readonly balls: Pool<Ball, Phaser.GameObjects.Container>;
   private readonly drifts: Pool<Drift, Phaser.GameObjects.Image>;
   private readonly ice: Pool<Ice, Phaser.GameObjects.TileSprite>;
-  private readonly puddles: Phaser.GameObjects.Graphics;
-  private readonly frozen: Phaser.GameObjects.Graphics;
+  private readonly water: Pool<Water, Phaser.GameObjects.Image>;
+  /** A frosty rim on a puddle that is about to freeze. */
+  private readonly frost: Phaser.GameObjects.Graphics;
   private readonly aim: Phaser.GameObjects.Graphics;
   private readonly held: Phaser.GameObjects.Image[];
 
-  constructor(private readonly scene: Phaser.Scene, world: World) {
-    this.puddles = scene.add.graphics().setDepth(DEPTH.floorDecal);
-    this.frozen = scene.add.graphics().setDepth(DEPTH.floorDecal + 1);
+  constructor(scene: Phaser.Scene, world: World) {
+    this.frost = scene.add.graphics().setDepth(DEPTH.floorDecal + 2);
     this.aim = scene.add.graphics().setDepth(DEPTH.telegraph);
     this.held = world.players.map(() => scene.add.image(0, 0, 'snowball').setOrigin(.5, .9).setVisible(false));
 
@@ -51,7 +58,17 @@ export class SnowView {
           .setTint(melting ? Phaser.Display.Color.GetColor(255 - melting * 60, 255 - melting * 30, 255) : 0xffffff);
       },
     );
-    // ice_trail.png is an opaque swatch, so it is tiled along the track and kept see-through.
+    // Puddles and frozen puddles: the artist's pictures, tinted (see WATER_TINT). A drying puddle fades.
+    this.water = new Pool(
+      () => scene.add.image(0, 0, 'puddle'),
+      (image, puddle) => {
+        const fading = puddle.frozen ? 1 : Math.min(1, (WATER_LIFE - puddle.age) / 120);
+        image.setTexture(puddle.frozen ? 'ice-patch' : 'puddle').setPosition(puddle.x, puddle.y)
+          .setScale(puddle.radius * 2 / PUDDLE_ART).setTint(puddle.frozen ? ICE_TINT : WATER_TINT).setAlpha(fading)
+          .setDepth(puddle.frozen ? DEPTH.floorDecal + 1 : DEPTH.floorDecal);
+      },
+    );
+    // ice_trail.png is a short strip of ice, tiled along the track and kept see-through.
     this.ice = new Pool(
       () => scene.add.tileSprite(0, 0, ICE_ART.width, ICE_ART.height, 'ice').setTint(0xc8ecff).setDepth(DEPTH.floorDecal + 2),
       (strip, ice) => {
@@ -68,27 +85,18 @@ export class SnowView {
     this.balls.sync(world.balls);
     this.drifts.sync(world.drifts);
     this.ice.sync(world.ice);
-    this.drawWater(world);
+    this.water.sync(world.water);
+    this.drawFrost(world);
     this.drawHands(world, mouseAim);
   }
 
-  private drawWater(world: World) {
-    const water = this.puddles.clear();
-    const ice = this.frozen.clear();
-    const shimmer = .06 * Math.sin(this.scene.time.now / 300);
+  /** A puddle about to freeze shows a frosty rim that thickens as it gets there. */
+  private drawFrost(world: World) {
+    const g = this.frost.clear();
     for (const puddle of world.water) {
-      const rx = puddle.radius, ry = puddle.radius * .55;
-      if (puddle.frozen) {
-        ice.fillStyle(0xcdeeff, .7).fillEllipse(puddle.x, puddle.y, rx * 2, ry * 2);
-        ice.lineStyle(3, 0xffffff, .9).strokeEllipse(puddle.x, puddle.y, rx * 2, ry * 2);
-        ice.lineStyle(2, 0xffffff, .8).lineBetween(puddle.x - rx * .4, puddle.y - ry * .2, puddle.x + rx * .1, puddle.y - ry * .5);
-      } else {
-        const fading = Math.min(1, (WATER_LIFE - puddle.age) / 120);
-        water.fillStyle(0x3d78c9, (.42 + shimmer) * fading).fillEllipse(puddle.x, puddle.y, rx * 2, ry * 2);
-        water.lineStyle(2, 0x9cd2ff, .5 * fading).strokeEllipse(puddle.x, puddle.y - 2, rx * 1.6, ry * 1.4);
-        // A puddle about to freeze shows a frosty rim.
-        if (puddle.freeze > 0) water.lineStyle(4, 0xe8f7ff, Math.min(1, puddle.freeze / FREEZE_AFTER)).strokeEllipse(puddle.x, puddle.y, rx * 2, ry * 2);
-      }
+      if (puddle.frozen || puddle.freeze <= 0) continue;
+      g.lineStyle(4, 0xe8f7ff, Math.min(1, puddle.freeze / FREEZE_AFTER))
+        .strokeEllipse(puddle.x, puddle.y, puddle.radius * 2, puddle.radius * .5);
     }
   }
 
