@@ -3,6 +3,8 @@ import { createWorld, FIELD } from '../../sim/world';
 import type { WorkshopAudio } from '../WorkshopAudio';
 import { WorkshopView } from '../WorkshopView';
 import { element } from '../dom';
+import { bindMenuKeys } from '../input/menuKeys';
+import { recordsPanel } from '../RecordsPanel';
 
 export class Menu extends Phaser.Scene {
   constructor() { super('Menu'); }
@@ -16,6 +18,10 @@ export class Menu extends Phaser.Scene {
     const lifetime = new AbortController();
     menu.hidden = false;
     play.focus({ preventScroll: true });
+    const records = recordsPanel(lifetime.signal);
+    const recordsButton = element('menu-records');
+    recordsButton.addEventListener('click', () => records.open(menu, recordsButton), { signal: lifetime.signal });
+    bindMenuKeys({ screen: () => records.root.hidden ? menu : records.root, escape: () => records.close() }, lifetime.signal);
     play.addEventListener('click', () => {
       audio.setEnabled(sound.checked);
       this.scene.start('Game', { audio });

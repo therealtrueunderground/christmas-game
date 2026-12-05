@@ -4,9 +4,13 @@ import { FLOOR, SOLIDS } from './layout';
 export const MOUSE_RADIUS = 23;
 export type IceStrip = { id: number; a: Point; b: Point; width: number; expires: number };
 export type Drift = Circle & { id: number; expires: number };
+export const MOUSE_FADE_TICKS = 24;
+export type MouseVisit = { phase: 'hidden' | 'emerging' | 'active' | 'retreating'; since: number;
+  route: 'patrol' | 'target' | 'return'; stuck: number };
 export type Mouse = Point & {
   id: number; route: readonly Point[]; leg: number; speed: number; vx: number; vy: number; stun: number;
   slip: number; lastIce: number; rest: number; detour: Point[]; pathRevision: number; retryAt: number;
+  visit?: MouseVisit;
 };
 
 export function createMouse(id: number, route: readonly [Point, ...Point[]]): Mouse {
@@ -108,7 +112,7 @@ export function tickMouse(mouse: Mouse, now: number, ice: readonly IceStrip[], d
     return event;
   }
   const goal = mouse.route[mouse.leg];
-  if (!goal) { mouse.rest = 85; mouse.vx = 0; mouse.vy = 0; return; }
+  if (!goal) { if (!mouse.visit) mouse.rest = 85; mouse.vx = 0; mouse.vy = 0; return; }
   if (mouse.pathRevision !== revision || mouse.retryAt > 0 && now >= mouse.retryAt) {
     const path = routeAround(mousePoint, goal, obstacles, drifts);
     mouse.detour = path ?? [];

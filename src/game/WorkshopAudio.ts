@@ -7,6 +7,9 @@ export class WorkshopAudio {
   private music: AudioBufferSourceNode | null = null;
   private selection: SoundId | null = null;
   private musicVersion = 0;
+  private cueVersion = 0;
+  private paused = false;
+  private readonly playing = new Set<AudioBufferSourceNode>();
   enabled = false;
 
   constructor(private readonly recordings: ReadonlyMap<SoundId, ArrayBuffer>) {}
@@ -14,7 +17,7 @@ export class WorkshopAudio {
   setEnabled(on: boolean) {
     if (!on) {
       this.enabled = false;
-      this.stopMusic();
+      this.stopRound();
       if (this.output) this.output.gain.value = 0;
       return;
     }
@@ -26,7 +29,7 @@ export class WorkshopAudio {
       }
       if (this.output) this.output.gain.value = 1;
       this.enabled = true;
-      void this.context.resume().catch(() => this.setEnabled(false));
+      void (this.paused ? this.context.suspend() : this.context.resume()).catch(() => this.setEnabled(false));
     } catch { this.enabled = false; }
   }
 
@@ -47,9 +50,26 @@ export class WorkshopAudio {
     this.music = null;
   }
 
+  stopRound() {
+    this.stopMusic();
+    this.cueVersion++;
+    for (const source of this.playing) source.stop();
+    this.playing.clear();
+  }
+
+  setPaused(paused: boolean) {
+    this.paused = paused;
+    if (this.context && this.enabled) void (paused ? this.context.suspend() : this.context.resume()).catch(() => {});
+  }
+
   cue(id: SoundId, pitch = 1) {
-    if (!this.enabled) return;
-    void this.buffer(id).then(buffer => { if (this.enabled) this.playBuffer(id, buffer, false, pitch); }).catch(() => {});
+    if (!this.enabled || this.paused) return;
+    const version = this.cueVersion;
+    void this.buffer(id).then(buffer => {
+      if (!this.enabled || this.paused || version !== this.cueVersion) return;
+      const source = this.playBuffer(id, buffer, false, pitch);
+      if (source) this.playing.add(source);
+    }).catch(() => {});
   }
 
   private playBuffer(id: SoundId, buffer: AudioBuffer, loop: boolean, pitch = 1) {
@@ -61,7 +81,7 @@ export class WorkshopAudio {
     player.playbackRate.value = pitch;
     player.loop = loop;
     player.connect(volume).connect(this.output);
-    player.addEventListener('ended', () => { player.disconnect(); volume.disconnect(); }, { once: true });
+    player.addEventListener('ended', () => { this.playing.delete(player); player.disconnect(); volume.disconnect(); }, { once: true });
     player.start();
     return player;
   }
