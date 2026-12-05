@@ -26,7 +26,9 @@ jobs:
           java-version: '21'
           cache: gradle
       - name: Install Android SDK 36
-        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+        # sdkmanager is not on PATH on GitHub's Ubuntu runners; it lives under the SDK's cmdline-tools.
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
       - run: npm ci
       - run: npm run verify
       - run: npx --no-install cap sync android
