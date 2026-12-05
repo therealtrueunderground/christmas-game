@@ -52,13 +52,15 @@ jobs:
           unset_secret() {
             env -u ANDROID_KEYSTORE_BASE64 -u ANDROID_KEYSTORE_PASSWORD -u ANDROID_KEY_ALIAS -u ANDROID_KEY_PASSWORD "$@"
           }
+          # The file players download is named after the game, signed or not.
+          APK_NAME=Nutcracker-and-the-Gift-Factory.apk
           output="$RUNNER_TEMP/nutcracker-apk"
           mkdir -p "$output"
           signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           cd android
           if [[ $count == 0 ]]; then
             unset_secret ./gradlew assembleDebug
-            cp app/build/outputs/apk/debug/app-debug.apk "$output/nutcracker-debug.apk"
+            cp app/build/outputs/apk/debug/app-debug.apk "$output/$APK_NAME"
           else
             unset_secret ./gradlew assembleRelease
             umask 077
@@ -68,8 +70,8 @@ jobs:
             unset ANDROID_KEYSTORE_BASE64
             "$signer" sign --ks "$keystore" --ks-key-alias "$ANDROID_KEY_ALIAS" \
               --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
-              --out "$output/nutcracker.apk" app/build/outputs/apk/release/app-release-unsigned.apk
-            rm -f "$output/nutcracker.apk.idsig"
+              --out "$output/$APK_NAME" app/build/outputs/apk/release/app-release-unsigned.apk
+            rm -f "$output/$APK_NAME.idsig"
           fi
           for apk in "$output"/*.apk; do "$signer" verify "$apk"; done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
