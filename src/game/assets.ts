@@ -1,4 +1,4 @@
-// Every picture the game loads. What each file means is described in docs/art/ASSET_MAP.md.
+// Every picture the game loads.
 // Furniture, belt, tree, boiler, holes and windows are painted into env/hall_bg.png and are not loaded separately.
 import type Phaser from 'phaser';
 import type { ClientId, Toy } from '../sim/types';

@@ -1,5 +1,5 @@
 ﻿// The twist on screen: snowballs in hands and in flight, drifts, puddles and ice.
-// Puddles have no picture in the art pack yet, so they are drawn as soft ellipses (see docs/art/ASSET_MAP.md).
+// Puddles have no picture in the art pack yet, so they are drawn as soft ellipses.
 import Phaser from 'phaser';
 import { distance } from '../../sim/geometry';
 import { BIG_BALL, FREEZE_AFTER, throwPreview, WATER_LIFE } from '../../sim/snow';
