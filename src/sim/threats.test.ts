@@ -1,0 +1,102 @@
+import { expect, test } from 'vitest';
+import { FURNITURE } from '../config/hall';
+import { kingStruck, summonKing } from './king';
+import { stunMouse } from './mice';
+import { buildGrid, findPath } from './nav';
+import { place, run, startedWorld } from './testing';
+import { finishFinale } from './world';
+import type { Ball, Mouse, World, WorldEvent } from './types';
+
+function addMouse(world: World, at: { x: number; y: number }, extra: Partial<Mouse> = {}): Mouse {
+  const mouse: Mouse = { id: ++world.serial, role: 'saboteur', state: 'work', timer: 0, home: at, x: at.x, y: at.y,
+    path: [], repath: 0, carrying: null, vx: 0, vy: 0, facing: 1, ...extra };
+  world.mice.push(mouse);
+  return mouse;
+}
+
+const ball = (radius: number) => ({ radius }) as Ball;
+
+test('a snowball stuns a mouse and scores', () => {
+  const world = startedWorld();
+  const mouse = addMouse(world, { x: 1100, y: 774 });
+  place(world, { x: 700, y: 760 });
+  world.players[0]!.charge = 16;
+  run(world, 1, { throwHeld: true });
+  const events = run(world, 30, { aim: { x: 1100, y: 760 } });
+  expect(mouse.state).toBe('stun');
+  expect(events.some(e => e.kind === 'hit-mouse')).toBe(true);
+  expect(world.score).toBe(100);
+});
+
+test('a stunned thief drops the toy on the floor', () => {
+  const world = startedWorld();
+  run(world, 61);
+  const order = world.orders[0]!;
+  order.stage = 'stolen';
+  const mouse = addMouse(world, { x: 900, y: 1000 }, { role: 'thief', state: 'flee', carrying: order.id });
+  const events: WorldEvent[] = [];
+  stunMouse(world, mouse, { x: 1, y: 0 }, events);
+  expect(order.stage).toBe('floor');
+  expect(order.at).not.toBeNull();
+  expect(events.map(e => e.kind)).toContain('toy-dropped');
+});
+
+test('the King only takes damage while knocked down, and only from a big ball', () => {
+  const world = startedWorld({ mode: { kind: 'campaign', level: 'mouse-king' } });
+  summonKing(world, []);
+  const events: WorldEvent[] = [];
+  kingStruck(world, ball(40), events);
+  expect(world.king.hits).toBe(3);
+  world.king.phase = 'stunned';
+  kingStruck(world, ball(14), events);
+  expect(world.king.hits).toBe(3);
+  kingStruck(world, ball(30), events);
+  expect(world.king.hits).toBe(2);
+  expect(events.filter(e => e.kind === 'king-deflect')).toHaveLength(2);
+});
+
+test('a charging King trips on a drift', () => {
+  const world = startedWorld({ mode: { kind: 'campaign', level: 'mouse-king' } });
+  summonKing(world, []);
+  Object.assign(world.king, { x: 650, y: 1050, phase: 'charge', dashTo: { x: 900, y: 1050 }, tagged: false });
+  world.drifts.push({ id: 999, x: 760, y: 1050, radius: 30, age: 0, life: 10_000 });
+  run(world, 20);
+  expect(world.king.phase).toBe('stunned');
+  expect(world.drifts).toHaveLength(0);
+});
+
+test('a charging King knocks a player down and costs a heart', () => {
+  const world = startedWorld({ mode: { kind: 'campaign', level: 'mouse-king' } });
+  summonKing(world, []);
+  place(world, { x: 800, y: 1050 });
+  Object.assign(world.king, { x: 650, y: 1050, phase: 'charge', dashTo: { x: 1000, y: 1050 }, tagged: false });
+  run(world, 30);
+  expect(world.integrity).toBe(2);
+  expect(world.players[0]!.stun).toBeGreaterThan(0);
+});
+
+test('defeating the King leads to the loot hunt, the finale and a win', () => {
+  const world = startedWorld({ mode: { kind: 'campaign', level: 'mouse-king' }, difficulty: 'easy' });
+  summonKing(world, []);
+  world.king.phase = 'stunned';
+  world.king.timer = 600;
+  for (let i = 0; i < world.tuning.kingHits; i++) kingStruck(world, ball(30), []);
+  expect(world.king.phase).toBe('defeated');
+  run(world, 1);
+  expect(world.phase).toBe('loot');
+  expect(world.loot.length).toBeGreaterThanOrEqual(4);
+  for (const item of [...world.loot]) { place(world, item); run(world, 1); }
+  expect(world.phase).toBe('finale');
+  finishFinale(world);
+  expect(world.phase).toBe('won');
+});
+
+test('mice find a way around furniture', () => {
+  const grid = buildGrid(16, Object.values(FURNITURE));
+  const from = { x: 1200, y: 1210 };
+  const to = { x: 1200, y: 880 };
+  const path = findPath(grid, from, to);
+  expect(path).not.toBeNull();
+  expect(path!.length).toBeGreaterThan(1);
+  expect(path![path!.length - 1]).toEqual(to);
+});

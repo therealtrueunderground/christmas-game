@@ -1,74 +1,88 @@
 import { expect, test } from 'vitest';
-import { createWorld, step, type TickInput, type World } from './world';
-import { MOTOR as motor } from './layout';
+import { SNOW_PILE } from '../config/hall';
+import { surfaceAt } from './snow';
+import { place, run, startedWorld } from './testing';
+import { seconds } from './types';
 
-const idle = { move: { x: 0, y: 0 }, commands: [] } as const;
-const east = { ...idle, move: { x: 1, y: 0 } } as const;
+const OPEN_FLOOR = { x: 700, y: 760 };
+const throwRight = { x: 1600, y: 760 };
 
-function take(world: World, count: number, input: TickInput = idle) {
-  return Array.from({ length: count }, () => step(world, input)).flat();
-}
-function charge(world: World, ticks = 0) {
-  step(world, { ...idle, commands: [{ kind: 'begin' }] });
-  if (ticks) take(world, ticks, east);
-}
-function roll(world: World, aim: { x: number; y: number }) {
-  return [...step(world, { ...idle, commands: [{ kind: 'release', aim }] }), ...take(world, 125)];
+function throwFrom(world: ReturnType<typeof startedWorld>, charge: number) {
+  place(world, OPEN_FLOOR);
+  world.players[0]!.charge = charge;
+  run(world, 1, { throwHeld: true });
+  return run(world, 1, { throwHeld: false, aim: throwRight });
 }
 
-test('growth follows distance on snow, stops outside, and caps at giant size', () => {
-  const world = createWorld();
-  charge(world);
-  const initial = world.charge;
-  take(world, 20);
-  expect(world.charge).toBe(initial);
-  take(world, 10, east);
-  const increment = world.charge - initial;
-  take(world, 10, east);
-  expect(world.charge - initial).toBeCloseTo(2 * increment);
-  expect(increment).toBeGreaterThan(0);
-  take(world, 90, east);
-  expect(world.charge).toBe(37);
-  const outside = createWorld();
-  outside.player = { x: 665, y: 650 };
-  charge(outside);
-  const before = outside.charge;
-  take(outside, 30, east);
-  expect(outside.charge - before).toBeCloseTo(15 * .195);
+test('holding throw on the snow pile rolls a growing ball', () => {
+  const world = startedWorld();
+  place(world, { x: SNOW_PILE.x - 150, y: SNOW_PILE.y });
+  run(world, 1, { throwHeld: true });
+  const start = world.players[0]!.charge;
+  expect(start).toBeGreaterThan(0);
+  run(world, 40, { throwHeld: true, move: { x: 1, y: 0 } });
+  expect(world.players[0]!.charge).toBeGreaterThan(start);
 });
 
-test('a miss leaves an ice strip and builds a drift on bare floor', () => {
-  const world = createWorld();
-  charge(world);
-  const events = roll(world, { x: 80, y: 900 });
-  expect(events.map(e => e.kind)).toContain('miss');
-  expect(events.map(e => e.kind)).toContain('drift');
-  expect(world.ice.length).toBe(1);
-  expect(world.drifts.length).toBe(1);
-  expect(world.ball).toBeNull();
-  take(world, 700);
-  expect(world.ice).toHaveLength(0);
+test('no snow can be rolled with full hands or away from the pile', () => {
+  const world = startedWorld();
+  place(world, OPEN_FLOOR);
+  run(world, 5, { throwHeld: true });
+  expect(world.players[0]!.charge).toBe(0);
+});
+
+test('a thrown ball lands as a drift, melts into water, and the water freezes in a blizzard', () => {
+  const world = startedWorld({ mode: { kind: 'campaign', level: 'blizzard' } });
+  throwFrom(world, 20);
+  expect(world.balls).toHaveLength(1);
+  run(world, 80);
+  expect(world.balls).toHaveLength(0);
+  expect(world.drifts).toHaveLength(1);
+  const drift = world.drifts[0]!;
+  expect(drift.x).toBeGreaterThan(OPEN_FLOOR.x + 300);
+
+  run(world, seconds(9) + 1);
   expect(world.drifts).toHaveLength(0);
+  expect(world.water).toHaveLength(1);
+  expect(world.water[0]!.frozen).toBe(false);
+
+  run(world, seconds(2.5) + 1);
+  expect(world.water[0]!.frozen).toBe(true);
+  expect(surfaceAt(world, world.water[0]!)).toBe('ice');
 });
 
-test('small ball stops at the first mouse and cannot cool the hot drive behind it', () => {
-  const world = createWorld();
-  charge(world);
-  const events = roll(world, motor);
-  expect(events.flatMap(e => e.kind === 'hit' ? [e.combo] : [])).toEqual([1]);
-  expect(events.map(e => e.kind)).not.toContain('cool');
-  expect(world.motor.mode).toBe('hot');
-  expect(world.motor.belt).toBe(0);
+test('at dusk the water just dries', () => {
+  const world = startedWorld();
+  throwFrom(world, 20);
+  run(world, 80 + seconds(9) + 1);
+  expect(world.water).toHaveLength(1);
+  run(world, seconds(10) + 1);
+  expect(world.water).toHaveLength(0);
 });
 
-test('large ball pierces a mouse, melts at the drive and restarts the same conveyor', () => {
-  const world = createWorld();
-  charge(world, 29);
-  const events = roll(world, motor);
-  expect(events.flatMap(e => e.kind === 'hit' || e.kind === 'cool' ? [[e.kind, e.combo, e.hitstop]] : [])).toEqual([['hit', 1, 25], ['cool', 2, 35]]);
-  expect(world.hits).toBe(1);
-  expect(world.motor.mode).toBe('cooled');
-  expect(world.motor.belt).toBeGreaterThan(0);
-  expect(world.ball).toBeNull();
-  expect(world.drifts).toHaveLength(0);
+test('snow melts in your hands next to the boiler', () => {
+  const world = startedWorld();
+  place(world, { x: 1172, y: 1200 });
+  world.players[0]!.charge = 15;
+  const events = run(world, 40, { throwHeld: true });
+  expect(world.players[0]!.charge).toBe(0);
+  expect(events.some(e => e.kind === 'snow-melt-in-hands')).toBe(true);
+});
+
+test('a big ball packs an ice track behind it', () => {
+  const world = startedWorld();
+  throwFrom(world, 30);
+  run(world, 10);
+  expect(world.ice).toHaveLength(1);
+});
+
+test('a snowball that hits the drive cools it', () => {
+  const world = startedWorld();
+  world.drive.mode = 'hot'; world.drive.heat = 1;
+  place(world, { x: 930, y: 760 });
+  world.players[0]!.charge = 16;
+  run(world, 1, { throwHeld: true });
+  const events = run(world, 30, { aim: { x: 930, y: 1072 } });
+  expect(events.some(e => e.kind === 'cool-drive')).toBe(true);
+  expect(world.drive.mode).toBe('cooled');
 });

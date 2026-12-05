@@ -1,107 +1,184 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="ru">
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#212735">
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23212735'/%3E%3Cpath d='M7 14h18v12H7zM5 10h22v5H5z' fill='%23bc5b55'/%3E%3Cpath d='M15 10h3v16h-3z' fill='%23f0c282'/%3E%3C/svg%3E">
+    <meta name="theme-color" content="#1d1426">
+    <link rel="icon" type="image/png" href="assets/ui/icon_gift.png">
     <title>Щелкунчик и фабрика подарков</title>
   </head>
   <body>
-    <main id="stage" aria-label="Щелкунчик и фабрика подарков">
+    <main id="stage">
       <div id="playfield"></div>
-      <section id="loading" class="screen" aria-live="polite">
-        <p id="loading-message">Мастерская готовится к открытию…</p>
-        <button id="retry-load" type="button" hidden>Перезагрузить</button>
+
+      <section id="loading" class="screen">
+        <div class="panel narrow">
+          <p data-text="loading.text"></p>
+          <div class="progress"><i id="loading-bar"></i></div>
+          <button id="loading-retry" type="button" class="button" data-text="loading.retry" hidden></button>
+        </div>
       </section>
-      <section id="menu" class="screen" hidden>
-        <div class="menu-paper">
-          <p class="kicker">Ночная смена</p>
-          <h1>Щелкунчик и&nbsp;фабрика подарков</h1>
-          <p>Лепим снежные комы, сбиваем мышей и выдаём подарки, пока клиенты не разозлились.</p>
-          <div class="menu-actions">
-            <button id="play" type="button">Начать смену</button>
-            <label class="sound-option"><input id="menu-sound" type="checkbox" checked> Со звуком</label>
-            <button id="menu-records" type="button">Рекорды</button>
+
+      <section id="menu" class="screen keyart" hidden>
+        <div class="menu-column">
+          <h1 class="logo" data-text="game.title"></h1>
+          <p class="tagline" data-text="game.tagline"></p>
+          <nav class="menu-buttons">
+            <button type="button" class="button big" data-go="campaign" data-text="menu.campaign"></button>
+            <button type="button" class="button big" data-go="endless" data-text="menu.endless"></button>
+            <button type="button" class="button" data-go="records" data-text="menu.records"></button>
+            <button type="button" class="button" data-go="settings" data-text="menu.settings"></button>
+            <button type="button" class="button" data-go="help" data-text="menu.help"></button>
+            <button type="button" class="button" data-go="credits" data-text="menu.credits"></button>
+          </nav>
+        </div>
+      </section>
+
+      <section id="setup" class="screen keyart dim" hidden>
+        <div class="panel wide">
+          <h2 id="setup-title"></h2>
+          <div id="levels" class="levels"></div>
+          <p id="endless-text" class="lead" data-text="setup.endless.text"></p>
+          <div class="field">
+            <span data-text="setup.difficulty"></span>
+            <div id="difficulty" class="segmented" role="radiogroup"></div>
+          </div>
+          <p id="difficulty-text" class="note"></p>
+          <div class="field">
+            <span data-text="setup.players"></span>
+            <div id="players" class="segmented" role="radiogroup"></div>
+          </div>
+          <div class="row">
+            <button type="button" class="button" data-back data-text="common.back"></button>
+            <button id="setup-start" type="button" class="button big" data-text="common.start"></button>
           </div>
         </div>
       </section>
-      <section id="hud" hidden aria-label="Панель смены">
-        <div id="hud-row" class="hud-row">
-          <div class="order">
-            <strong>Ночная смена</strong>
-            <span id="progress">Подарков: 0 · Очки: 0</span>
-            <span id="integrity" role="status"></span>
-            <span id="motor-status" role="status"></span>
-            <span id="fever" hidden>Кураж ×1.5</span>
-          </div>
-          <div class="shift-progress" aria-label="Ход смены">
-            <div id="wave-markers"><span>1</span><span>2</span><span aria-label="3: Мышиный Король"><svg viewBox="0 0 20 16" width="18" height="15" aria-hidden="true"><path fill="currentColor" d="M2 3l4 4 4-6 4 6 4-4-2 11H4z"/></svg></span></div>
-            <div id="shift-meter" role="progressbar" aria-label="Время смены"><i id="shift-fill"></i></div>
-            <span id="shift-time"></span>
-          </div>
-          <div class="hud-actions">
-            <button id="touch-pause" type="button" aria-label="Пауза" title="Пауза" hidden>
-              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 3h3v10H4zm5 0h3v10H9z"/></svg>
-            </button>
-            <button id="sound" type="button" aria-label="Звук" aria-pressed="false">Звук</button>
-            <button id="exit" type="button">Меню</button>
-          </div>
+
+      <section id="settings" class="screen keyart dim" hidden>
+        <div class="panel">
+          <h2 data-text="menu.settings"></h2>
+          <label class="field"><span data-text="settings.music"></span><input id="set-music" type="range" min="0" max="100" step="10"></label>
+          <label class="field"><span data-text="settings.effects"></span><input id="set-effects" type="range" min="0" max="100" step="10"></label>
+          <div class="field"><span data-text="settings.hints"></span><button id="set-hints" type="button" class="toggle"></button></div>
+          <div class="field"><span data-text="settings.language"></span><div id="set-language" class="segmented"></div></div>
+          <div class="field"><span data-text="settings.fullscreen"></span><button id="set-fullscreen" type="button" class="toggle"></button></div>
+          <div class="row"><button type="button" class="button" data-back data-text="common.back"></button></div>
         </div>
-        <div id="orders" class="order-list" aria-label="Заказы"></div>
-        <div id="edge-alerts" aria-label="Срочное вне экрана"></div>
-        <p id="hint" class="hint" role="status"></p>
       </section>
-      <div id="touch-controls" hidden>
-        <div id="stick" class="stick" aria-hidden="true"><span id="thumb"></span></div>
-        <button id="touch-aim" type="button" aria-label="Зажми, наведи и отпусти для броска">Бросок</button>
-        <button id="action" type="button" disabled>Упаковать</button>
+
+      <section id="help" class="screen keyart dim" hidden>
+        <div class="panel wide scroll">
+          <h2 data-text="help.title"></h2>
+          <p data-text="help.goal"></p>
+          <p class="line" data-text="help.line"></p>
+          <div class="cycle">
+            <img src="assets/fx/snowball.png" alt=""><span>→</span><img src="assets/fx/snow_drift.png" alt=""><span>→</span>
+            <i class="puddle"></i><span>→</span><img class="ice" src="assets/fx/ice_trail.png" alt=""><span>→</span><img src="assets/fx/steam_puff.png" alt="">
+          </div>
+          <p data-text="help.snow"></p>
+          <p data-text="help.cycle"></p>
+          <p data-text="help.uses"></p>
+          <p data-text="help.belt"></p>
+          <p data-text="help.combo"></p>
+          <table class="keys">
+            <thead><tr><th></th><th data-text="help.player1"></th><th data-text="help.player2"></th></tr></thead>
+            <tbody>
+              <tr><td data-text="help.move"></td><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></td></tr>
+              <tr><td data-text="help.action"></td><td><kbd>E</kbd></td><td><kbd>Enter</kbd></td></tr>
+              <tr><td data-text="help.throw"></td><td><kbd>Space</kbd></td><td><kbd>Right Shift</kbd> / <kbd>Num0</kbd></td></tr>
+              <tr><td data-text="help.pause"></td><td colspan="2"><kbd>Esc</kbd> / <kbd>P</kbd></td></tr>
+            </tbody>
+          </table>
+          <p class="note" data-text="help.mouse"></p>
+          <p class="note" data-text="help.solo"></p>
+          <div class="row"><button type="button" class="button" data-back data-text="common.back"></button></div>
+        </div>
+      </section>
+
+      <section id="credits" class="screen keyart dim" hidden>
+        <div class="panel">
+          <h2 data-text="credits.title"></h2>
+          <p data-text="credits.text"></p>
+          <div class="row"><button type="button" class="button" data-back data-text="common.back"></button></div>
+        </div>
+      </section>
+
+      <section id="records" class="screen keyart dim" hidden>
+        <div class="panel wide scroll">
+          <h2 data-text="records.title"></h2>
+          <h3 data-text="records.levels"></h3>
+          <table id="records-levels" class="records"></table>
+          <h3 data-text="records.endless"></h3>
+          <ol id="records-endless" class="records"></ol>
+          <div class="row"><button type="button" class="button" data-back data-text="common.back"></button></div>
+        </div>
+      </section>
+
+      <section id="hud" hidden>
+        <div id="hud-orders" class="orders"></div>
+        <div class="hud-corner right">
+          <div class="chip clock"><span id="hud-clock">0:00</span><small id="hud-stage"></small></div>
+          <div class="chip score"><span id="hud-score">0</span></div>
+          <div id="hud-combo" class="combo"></div>
+        </div>
+        <div class="hud-corner left bottom">
+          <div id="hud-hearts" class="hearts"></div>
+          <div class="chip gifts"><img src="assets/ui/icon_gift.png" alt=""><span id="hud-gifts">0</span></div>
+        </div>
+        <div id="hud-king" class="king-bar" hidden><span data-text="hud.king"></span><div id="hud-king-pips"></div></div>
+        <div id="hud-hints" class="hints"></div>
+        <div id="hud-alert" class="alert"></div>
+        <div id="hud-banner" class="banner"></div>
+        <button id="hud-pause" type="button" class="pause-button" data-text="hud.pause"></button>
+      </section>
+
+      <div id="touch" hidden>
+        <div class="touch-stick"><span class="touch-thumb"></span></div>
+        <button type="button" class="touch-button snow" data-touch="snow"><img src="assets/fx/snowball.png" alt=""></button>
+        <button type="button" class="touch-button action" data-touch="action"><img src="assets/toys/gift_box.png" alt=""></button>
       </div>
-      <section id="upgrades" class="screen" role="dialog" aria-modal="true" aria-labelledby="upgrade-title" hidden>
-        <div class="upgrade-paper">
-          <p id="upgrade-kicker" class="kicker"></p>
-          <h2 id="upgrade-title">Выбери улучшение</h2>
-          <div id="upgrade-options"></div>
+
+      <section id="pause" class="screen dim" hidden>
+        <div class="panel narrow">
+          <h2 data-text="pause.title"></h2>
+          <nav class="menu-buttons">
+            <button id="pause-resume" type="button" class="button big" data-text="pause.resume"></button>
+            <button id="pause-restart" type="button" class="button" data-text="pause.restart"></button>
+            <button type="button" class="button" data-go="settings" data-text="menu.settings"></button>
+            <button type="button" class="button" data-go="help" data-text="menu.help"></button>
+            <button id="pause-menu" type="button" class="button" data-text="pause.menu"></button>
+          </nav>
         </div>
       </section>
-      <section id="pause-menu" class="screen" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
-        <div class="upgrade-paper">
-          <p class="kicker">Ночная смена</p>
-          <h2 id="pause-title">Пауза</h2>
-          <div class="menu-actions">
-            <button id="resume" type="button">Продолжить</button>
-            <button id="pause-records" type="button">Рекорды</button>
-            <button id="pause-exit" type="button">В меню</button>
+
+      <section id="upgrade" class="screen dim" hidden>
+        <div class="panel wide">
+          <h2 id="upgrade-title"></h2>
+          <p class="lead" data-text="upgrade.pick"></p>
+          <div id="upgrade-cards" class="cards"></div>
+        </div>
+      </section>
+
+      <section id="result" class="screen dim" hidden>
+        <div class="panel result">
+          <img id="result-art" alt="">
+          <div>
+            <h2 id="result-title"></h2>
+            <p id="result-detail"></p>
+            <p id="result-stars" class="stars"></p>
+            <dl id="result-stats" class="stats"></dl>
+            <p id="result-record" class="record"></p>
+            <nav class="row">
+              <button id="result-again" type="button" class="button" data-text="result.again"></button>
+              <button id="result-next" type="button" class="button big" data-text="result.next"></button>
+              <button id="result-menu" type="button" class="button" data-text="result.menu"></button>
+            </nav>
           </div>
         </div>
       </section>
-      <div id="paused" role="status" hidden>Пауза · вернись в окно игры</div>
-      <section id="result" class="screen" aria-labelledby="result-title" hidden>
-        <div class="certificate" tabindex="-1">
-          <p id="result-kicker" class="kicker"></p>
-          <div class="certificate-heading"><h2 id="result-title">Смена закрыта</h2><strong id="result-rank"></strong></div>
-          <p id="result-detail"></p>
-          <dl id="result-stats"></dl>
-          <ul id="result-toys" aria-label="Редкие игрушки"></ul>
-          <div class="menu-actions">
-            <button id="save-record" type="button">В рекорды</button>
-            <button id="result-records" type="button">Таблица рекордов</button>
-            <button id="restart" type="button">Новая смена</button>
-            <button id="result-menu" type="button">В меню</button>
-          </div>
-          <p id="record-status" role="status"></p>
-        </div>
-      </section>
-      <section id="records-screen" class="screen" role="dialog" aria-modal="true" aria-labelledby="records-title" hidden>
-        <div class="certificate">
-          <p class="kicker">На этом устройстве</p>
-          <h2 id="records-title">Рекорды</h2>
-          <p id="records-empty">Записей пока нет.</p>
-          <ol id="records" aria-label="Пять лучших смен"></ol>
-          <button id="records-back" type="button">Назад</button>
-        </div>
-      </section>
-      <noscript>Для игры необходимо включить JavaScript.</noscript>
+
+      <noscript>Для игры нужен JavaScript.</noscript>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

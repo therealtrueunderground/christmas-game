@@ -1,0 +1,364 @@
+﻿// Menus and screens around the game: main menu, level and difficulty choice, settings, pause, results, records.
+import type Phaser from 'phaser';
+import { DIFFICULTIES, LEVELS, levelById, type Difficulty, type LevelId } from '../../config/modes';
+import { COMBO_CAP, starsFor } from '../../sim/scoring';
+import type { World } from '../../sim/types';
+import type { UpgradeId } from '../../sim/upgrades';
+import type { SessionOptions } from '../../sim/world';
+import { LANGUAGES, languageName, setLanguage, t, type StringKey } from '../../i18n';
+import { assetUrl } from '../assets';
+import { GameAudio } from '../audio';
+import { element } from '../dom';
+import { bindMenuKeys } from '../input/menuKeys';
+import { levelUnlocked, readRecords, saveEndless, saveLevel } from '../records';
+import type { Play, PlayHost } from '../scenes/Play';
+import { readSettings, saveSettings, type Settings } from '../settings';
+import { Hud } from './Hud';
+
+type ScreenId = 'loading' | 'menu' | 'setup' | 'settings' | 'help' | 'credits' | 'records' | 'pause' | 'upgrade' | 'result';
+
+const UPGRADE_ICONS: Record<UpgradeId, string> = {
+  'fast-snow': 'fx/snowball.png',
+  'long-ice': 'fx/snowflake.png',
+  'dense-drift': 'fx/snow_drift.png',
+  'thermal-drive': 'props/drive_frozen.png',
+  'quick-hands': 'toys/gift_box.png',
+  'fast-boots': 'chars/nutcracker_idle.png',
+};
+
+const LEVEL_ART: Record<LevelId, string> = {
+  'first-shift': 'env/view_dusk.png',
+  blizzard: 'env/view_night.png',
+  'mouse-king': 'env/view_night.png',
+};
+
+export class App {
+  readonly hud = new Hud();
+  readonly audio = new GameAudio();
+  private settings: Settings = readSettings();
+  private stack: ScreenId[] = [];
+  private choice: { mode: 'campaign' | 'endless'; level: LevelId; difficulty: Difficulty; players: 1 | 2 } =
+    { mode: 'campaign', level: 'first-shift', difficulty: 'normal', players: 1 };
+  private current: SessionOptions | null = null;
+  private readonly host: PlayHost;
+
+  constructor(private readonly game: Phaser.Game) {
+    setLanguage(this.settings.language);
+    this.audio.setVolumes(this.settings.music, this.settings.effects);
+    this.host = {
+      hud: this.hud,
+      audio: this.audio,
+      hints: () => this.settings.hints,
+      stageLabel: world => (world.phase === 'loot' ? t('hud.loot')
+        : world.mode.kind === 'campaign' ? t(`level.${world.mode.level}`)
+        : t('hud.wave', { wave: world.wave })),
+      pause: () => this.pause(),
+      upgrade: (choices, wave, choose) => this.offerUpgrade(choices, wave, choose),
+      finish: world => this.showResult(world),
+    };
+    this.bindButtons();
+    bindMenuKeys({
+      screen: () => this.top(),
+      escape: () => this.escape(),
+      shortcut: code => {
+        if (code !== 'KeyP' || this.stack.length) return false;
+        this.playScene()?.escape();
+        return true;
+      },
+    }, new AbortController().signal);
+    window.addEventListener('blur', () => { if (this.playing()) this.pause(); });
+    this.open('loading');
+  }
+
+  // ---- Loading -----------------------------------------------------------------
+
+  loadProgress(share: number) {
+    element('loading-bar').style.transform = `scaleX(${share})`;
+  }
+
+  loadFailed() {
+    const retry = element('loading-retry');
+    retry.hidden = false;
+    retry.onclick = () => location.reload();
+  }
+
+  ready() {
+    this.closeAll();
+    this.open('menu');
+  }
+
+  // ---- Screens -----------------------------------------------------------------
+
+  private top() {
+    const id = this.stack[this.stack.length - 1];
+    return id ? element(id) : null;
+  }
+
+  private open(id: ScreenId) {
+    const previous = this.top();
+    if (previous) previous.hidden = true;
+    this.stack.push(id);
+    this.show(id);
+  }
+
+  private show(id: ScreenId) {
+    if (id === 'setup') this.drawSetup();
+    if (id === 'settings') this.drawSettings();
+    if (id === 'records') this.drawRecords();
+    const screen = element(id);
+    screen.hidden = false;
+    screen.querySelector<HTMLElement>('.button.big, .button, button')?.focus();
+  }
+
+  private back() {
+    const closing = this.stack.pop();
+    if (closing) element(closing).hidden = true;
+    const id = this.stack[this.stack.length - 1];
+    if (id) this.show(id);
+  }
+
+  private closeAll() {
+    for (const id of this.stack) element(id).hidden = true;
+    this.stack = [];
+  }
+
+  private escape() {
+    const id = this.stack[this.stack.length - 1];
+    if (!id) return this.playScene()?.escape();
+    if (id === 'pause') return this.resume();
+    if (id === 'menu' || id === 'loading' || id === 'upgrade' || id === 'result') return;
+    this.back();
+  }
+
+  private bindButtons() {
+    for (const button of document.querySelectorAll<HTMLElement>('[data-go]')) {
+      button.addEventListener('click', () => {
+        const target = button.dataset.go!;
+        if (target === 'campaign' || target === 'endless') {
+          this.choice.mode = target;
+          this.open('setup');
+        } else {
+          this.open(target as ScreenId);
+        }
+      });
+    }
+    for (const button of document.querySelectorAll<HTMLElement>('[data-back]')) button.addEventListener('click', () => this.back());
+
+    element('setup-start').addEventListener('click', () => {
+      const { mode, level, difficulty, players } = this.choice;
+      this.start({ mode: mode === 'campaign' ? { kind: 'campaign', level } : { kind: 'endless' }, difficulty, players, seed: 0 });
+    });
+    element('pause-resume').addEventListener('click', () => this.resume());
+    element('pause-restart').addEventListener('click', () => this.restart());
+    element('pause-menu').addEventListener('click', () => this.toMenu());
+    element('hud-pause').addEventListener('click', () => this.pause());
+    element('result-again').addEventListener('click', () => this.restart());
+    element('result-menu').addEventListener('click', () => this.toMenu());
+    element('result-next').addEventListener('click', () => {
+      const next = this.nextLevel();
+      if (next && this.current) this.start({ ...this.current, mode: { kind: 'campaign', level: next } });
+    });
+
+    element<HTMLInputElement>('set-music').addEventListener('input', event => this.changeSettings({ music: Number((event.target as HTMLInputElement).value) / 100 }));
+    element<HTMLInputElement>('set-effects').addEventListener('input', event => this.changeSettings({ effects: Number((event.target as HTMLInputElement).value) / 100 }));
+    element('set-hints').addEventListener('click', () => this.changeSettings({ hints: !this.settings.hints }));
+    element('set-fullscreen').addEventListener('click', () => {
+      const request = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+      void request.catch(() => {}).finally(() => this.drawSettings());
+    });
+  }
+
+  // ---- Choosing a round --------------------------------------------------------------
+
+  private drawSetup() {
+    const campaign = this.choice.mode === 'campaign';
+    element('setup-title').textContent = t(campaign ? 'setup.campaign' : 'setup.endless');
+    element('levels').hidden = !campaign;
+    element('endless-text').hidden = campaign;
+    const records = readRecords();
+    if (!levelUnlocked(records, this.choice.level)) this.choice.level = 'first-shift';
+
+    element('levels').replaceChildren(...LEVELS.map(level => {
+      const open = levelUnlocked(records, level.id);
+      const stars = records.levels[level.id]?.[this.choice.difficulty]?.stars ?? 0;
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'level';
+      card.disabled = !open;
+      card.setAttribute('aria-pressed', String(level.id === this.choice.level));
+      card.style.backgroundImage = `url(${assetUrl(LEVEL_ART[level.id])})`;
+      card.innerHTML = `<b>${LEVELS.indexOf(level) + 1}. ${t(`level.${level.id}`)}</b><span class="stars">${starString(stars)}</span>`
+        + `<small>${t(open ? `level.${level.id}.text` : 'level.locked')}</small>`;
+      card.addEventListener('click', () => { this.choice.level = level.id; this.drawSetup(); });
+      return card;
+    }));
+
+    this.segmented('difficulty', DIFFICULTIES.map(d => ({ value: d, label: t(`difficulty.${d}`) })), this.choice.difficulty, d => {
+      this.choice.difficulty = d;
+      this.drawSetup();
+    });
+    element('difficulty-text').textContent = t(`difficulty.${this.choice.difficulty}.text`);
+    this.segmented('players', [{ value: 1 as const, label: t('players.one') }, { value: 2 as const, label: t('players.two') }], this.choice.players, p => {
+      this.choice.players = p;
+      this.drawSetup();
+    });
+  }
+
+  private segmented<T extends string | number>(id: string, options: { value: T; label: string }[], selected: T, pick: (value: T) => void) {
+    const focused = document.activeElement instanceof HTMLElement && element(id).contains(document.activeElement)
+      ? document.activeElement.dataset.value : undefined;
+    element(id).replaceChildren(...options.map(option => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = option.label;
+      button.dataset.value = String(option.value);
+      button.setAttribute('role', 'radio');
+      button.setAttribute('aria-checked', String(option.value === selected));
+      button.addEventListener('click', () => pick(option.value));
+      return button;
+    }));
+    if (focused) element(id).querySelector<HTMLElement>(`[data-value="${focused}"]`)?.focus();
+  }
+
+  // ---- Settings -------------------------------------------------------------------
+
+  private drawSettings() {
+    element<HTMLInputElement>('set-music').value = String(Math.round(this.settings.music * 100));
+    element<HTMLInputElement>('set-effects').value = String(Math.round(this.settings.effects * 100));
+    element('set-hints').textContent = t(this.settings.hints ? 'settings.on' : 'settings.off');
+    element('set-hints').setAttribute('aria-pressed', String(this.settings.hints));
+    element('set-fullscreen').textContent = t(document.fullscreenElement ? 'settings.on' : 'settings.off');
+    this.segmented('set-language', LANGUAGES.map(l => ({ value: l, label: languageName(l) })), this.settings.language, language => {
+      this.changeSettings({ language });
+      setLanguage(language);
+    });
+  }
+
+  private changeSettings(change: Partial<Settings>) {
+    this.settings = { ...this.settings, ...change };
+    saveSettings(this.settings);
+    this.audio.setVolumes(this.settings.music, this.settings.effects);
+    this.drawSettings();
+  }
+
+  // ---- Records --------------------------------------------------------------------
+
+  private drawRecords() {
+    const records = readRecords();
+    const header = `<tr><th></th>${DIFFICULTIES.map(d => `<th>${t(`difficulty.${d}`)}</th>`).join('')}</tr>`;
+    const rows = LEVELS.map(level => `<tr><th>${t(`level.${level.id}`)}</th>${DIFFICULTIES.map(d => {
+      const best = records.levels[level.id]?.[d];
+      return `<td>${best ? `<span class="stars">${starString(best.stars)}</span> ${best.score.toLocaleString()}` : '—'}</td>`;
+    }).join('')}</tr>`);
+    element('records-levels').innerHTML = header + rows.join('');
+    const endless = element('records-endless');
+    endless.innerHTML = records.endless.length
+      ? records.endless.map(e => `<li><b>${e.score.toLocaleString()}</b> · ${t('records.wave', { wave: e.wave })} · ${t(`difficulty.${e.difficulty}`)}${e.players === 2 ? ` · ${t('records.coop')}` : ''}</li>`).join('')
+      : `<li class="empty">${t('records.empty')}</li>`;
+  }
+
+  // ---- A round ----------------------------------------------------------------------
+
+  private playScene() {
+    return this.game.scene.isActive('play') || this.game.scene.isPaused('play') ? this.game.scene.getScene('play') as Play : null;
+  }
+
+  private playing() {
+    return this.game.scene.isActive('play') && this.stack.length === 0;
+  }
+
+  private start(options: SessionOptions) {
+    this.current = { ...options, seed: Math.floor(Math.random() * 2 ** 31) };
+    this.closeAll();
+    this.audio.setPaused(false);
+    this.game.scene.stop('play');
+    this.game.scene.start('play', { options: this.current, host: this.host });
+  }
+
+  private restart() {
+    if (this.current) this.start(this.current);
+  }
+
+  private pause() {
+    if (!this.playing()) return;
+    this.game.scene.pause('play');
+    this.audio.setPaused(true);
+    this.open('pause');
+  }
+
+  private resume() {
+    this.closeAll();
+    this.audio.setPaused(false);
+    this.game.scene.resume('play');
+  }
+
+  private toMenu() {
+    this.game.scene.stop('play');
+    this.audio.stopMusic();
+    this.audio.setPaused(false);
+    this.hud.hide();
+    this.closeAll();
+    this.open('menu');
+  }
+
+  private offerUpgrade(choices: readonly UpgradeId[], wave: number, choose: (id: UpgradeId) => void) {
+    element('upgrade-title').textContent = t('upgrade.title', { wave });
+    element('upgrade-cards').replaceChildren(...choices.map(id => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'card';
+      card.innerHTML = `<img alt="" src="${assetUrl(UPGRADE_ICONS[id])}"><b>${t(`upgrade.${id}`)}</b><small>${t(`upgrade.${id}.text`)}</small>`;
+      card.addEventListener('click', () => { choose(id); this.closeAll(); });
+      return card;
+    }));
+    this.open('upgrade');
+  }
+
+  private nextLevel(): LevelId | null {
+    if (this.current?.mode.kind !== 'campaign') return null;
+    const index = LEVELS.findIndex(l => l.id === (this.current!.mode as { level: LevelId }).level);
+    return LEVELS[index + 1]?.id ?? null;
+  }
+
+  private showResult(world: World) {
+    const won = world.phase === 'won';
+    const bestCombo = Math.min(COMBO_CAP, world.combo.best);
+    const stats: [StringKey, string][] = [
+      ['result.score', world.score.toLocaleString(document.documentElement.lang)],
+      ['result.delivered', String(world.delivered)],
+      ['result.combo', bestCombo >= 2 ? `×${bestCombo}` : '—'],
+    ];
+    let title: StringKey, detail: StringKey, record = '';
+    let stars = 0;
+    if (world.mode.kind === 'campaign') {
+      const level = levelById(world.mode.level);
+      stars = starsFor(level, world.tuning.scoreBar, world.score, won);
+      title = won ? 'result.won' : 'result.lost';
+      detail = won ? (level.king ? 'result.won.king' : 'result.won.level') : world.lossReason === 'time' ? 'result.lost.time' : 'result.lost.integrity';
+      if (won && saveLevel(level.id, world.difficulty, { score: world.score, stars })) record = t('result.record');
+    } else {
+      title = 'result.endless';
+      detail = 'result.lost.integrity';
+      stats.push(['result.wave', String(world.wave)]);
+      const place = saveEndless({ score: world.score, wave: world.wave, delivered: world.delivered, players: world.players.length as 1 | 2,
+        difficulty: world.difficulty, date: new Date().toISOString() });
+      if (place === 1) record = t('result.record');
+      else if (place) record = t('result.place', { place });
+    }
+
+    this.hud.hide();
+    this.audio.stopMusic();
+    this.audio.cue(won ? 'win' : 'fail');
+    element<HTMLImageElement>('result-art').src = assetUrl(won ? 'ui/result_win.png' : 'ui/result_lose.png');
+    element('result-title').textContent = t(title);
+    element('result-detail').textContent = t(detail);
+    element('result-stars').innerHTML = world.mode.kind === 'campaign' ? starString(stars) : '';
+    element('result-stats').innerHTML = stats.map(([key, value]) => `<dt>${t(key)}</dt><dd>${value}</dd>`).join('');
+    element('result-record').textContent = record;
+    element('result-next').hidden = !(won && this.nextLevel());
+    this.open('result');
+  }
+}
+
+/** Three stars, earned ones filled. Returns HTML. */
+const starString = (stars: number) => '★'.repeat(stars) + `<span class="empty">${'★'.repeat(3 - stars)}</span>`;
