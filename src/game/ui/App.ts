@@ -263,11 +263,19 @@ export class App {
   // ---- Settings -------------------------------------------------------------------
 
   private drawSettings() {
-    element<HTMLInputElement>('set-music').value = String(Math.round(this.settings.music * 100));
-    element<HTMLInputElement>('set-effects').value = String(Math.round(this.settings.effects * 100));
+    // The slider's fill and the speaker icon follow the volume; at zero the icon is crossed out.
+    const volume = (id: 'music' | 'effects', level: number, on: string, off: string) => {
+      const input = element<HTMLInputElement>(`set-${id}`);
+      input.value = String(Math.round(level * 100));
+      input.style.setProperty('--value', `${input.value}%`);
+      element<HTMLImageElement>(`set-${id}-icon`).src = assetUrl(level > 0 ? on : off);
+    };
+    volume('music', this.settings.music, 'ui/icon_music.png', 'ui/icon_music_off.png');
+    volume('effects', this.settings.effects, 'ui/icon_sound.png', 'ui/icon_sound_off.png');
     element('set-hints').textContent = t(this.settings.hints ? 'settings.on' : 'settings.off');
     element('set-hints').setAttribute('aria-pressed', String(this.settings.hints));
     element('set-fullscreen').textContent = t(document.fullscreenElement ? 'settings.on' : 'settings.off');
+    element('set-fullscreen').setAttribute('aria-pressed', String(Boolean(document.fullscreenElement)));
     this.segmented('set-language', LANGUAGES.map(l => ({ value: l, label: languageName(l) })), this.settings.language, language => {
       this.changeSettings({ language });
       setLanguage(language);
@@ -410,4 +418,6 @@ export class App {
 }
 
 /** Three stars, earned ones filled. Returns HTML. */
-const starString = (stars: number) => '★'.repeat(stars) + `<span class="empty">${'★'.repeat(3 - stars)}</span>`;
+/** Three of the artist's stars, filled or empty, with the count for screen readers. */
+const starString = (stars: number) => `<span class="sr-only">${stars}/3</span>`
+  + [0, 1, 2].map(i => `<img src="${assetUrl(i < stars ? 'ui/icon_star.png' : 'ui/icon_star_empty.png')}" alt="">`).join('');

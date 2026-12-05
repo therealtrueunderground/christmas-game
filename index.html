@@ -21,7 +21,7 @@
 
       <section id="menu" class="screen keyart" hidden>
         <div class="menu-column">
-          <h1 class="logo" data-text="game.title"></h1>
+          <h1 class="logo"><img class="logo-art" src="assets/ui/logo.png" alt=""><span class="plaque" data-text="game.title"></span></h1>
           <p class="tagline" data-text="game.tagline"></p>
           <nav class="menu-buttons">
             <button type="button" class="button big" data-go="campaign" data-text="menu.campaign"></button>
@@ -59,10 +59,10 @@
       <section id="settings" class="screen keyart dim" hidden>
         <div class="panel">
           <h2 data-text="menu.settings"></h2>
-          <label class="field"><span data-text="settings.music"></span><input id="set-music" type="range" min="0" max="100" step="10"></label>
-          <label class="field"><span data-text="settings.effects"></span><input id="set-effects" type="range" min="0" max="100" step="10"></label>
+          <label class="field"><span><img id="set-music-icon" class="icon" src="assets/ui/icon_music.png" alt=""><span data-text="settings.music"></span></span><input id="set-music" type="range" min="0" max="100" step="10"></label>
+          <label class="field"><span><img id="set-effects-icon" class="icon" src="assets/ui/icon_sound.png" alt=""><span data-text="settings.effects"></span></span><input id="set-effects" type="range" min="0" max="100" step="10"></label>
           <div class="field"><span data-text="settings.hints"></span><button id="set-hints" type="button" class="toggle"></button></div>
-          <div class="field"><span data-text="settings.language"></span><div id="set-language" class="segmented"></div></div>
+          <div class="field"><span><img class="icon" src="assets/ui/icon_language.png" alt=""><span data-text="settings.language"></span></span><div id="set-language" class="segmented"></div></div>
           <div class="field"><span data-text="settings.fullscreen"></span><button id="set-fullscreen" type="button" class="toggle"></button></div>
           <div class="row"><button type="button" class="button" data-back data-text="common.back"></button></div>
         </div>
@@ -98,7 +98,7 @@
               <tr><td><i class="stick-icon"></i></td><td data-text="help.touch.stick"></td></tr>
               <tr><td><img src="assets/toys/gift_box.png" alt=""></td><td data-text="help.action"></td></tr>
               <tr><td><img src="assets/fx/snowball.png" alt=""></td><td data-text="help.touch.snow"></td></tr>
-              <tr><td><kbd data-text="hud.pause"></kbd></td><td data-text="help.pause"></td></tr>
+              <tr><td><img src="assets/ui/icon_pause.png" alt=""></td><td data-text="help.pause"></td></tr>
             </tbody>
           </table>
           <p class="note touch-only" data-text="help.touch.aim"></p>
@@ -128,19 +128,19 @@
       <section id="hud" hidden>
         <div id="hud-orders" class="orders"></div>
         <div class="hud-corner right">
-          <div class="chip clock"><span id="hud-clock">0:00</span><small id="hud-stage"></small></div>
-          <div class="chip score"><span id="hud-score">0</span></div>
+          <div class="chip clock"><img class="icon" src="assets/ui/icon_timer.png" alt=""><div class="clock-text"><span id="hud-clock">0:00</span><small id="hud-stage"></small></div></div>
+          <div class="chip score"><img class="icon" src="assets/ui/icon_star.png" alt=""><span id="hud-score">0</span></div>
           <div id="hud-combo" class="combo"></div>
         </div>
         <div class="hud-corner left bottom">
           <div id="hud-hearts" class="hearts"></div>
-          <div class="chip gifts"><img src="assets/ui/icon_gift.png" alt=""><span id="hud-gifts">0</span></div>
+          <div class="chip gifts"><img class="icon" src="assets/ui/icon_score.png" alt=""><span id="hud-gifts">0</span></div>
         </div>
         <div id="hud-king" class="king-bar" hidden><span data-text="hud.king"></span><div id="hud-king-pips"></div></div>
         <div id="hud-hints" class="hints"></div>
         <div id="hud-alert" class="alert"></div>
         <div id="hud-banner" class="banner"></div>
-        <button id="hud-pause" type="button" class="pause-button" data-text="hud.pause"></button>
+        <button id="hud-pause" type="button" class="pause-button square-button"><img src="assets/ui/icon_pause.png" alt=""><span class="sr-only" data-text="hud.pause"></span></button>
       </section>
 
       <div id="touch" hidden>
