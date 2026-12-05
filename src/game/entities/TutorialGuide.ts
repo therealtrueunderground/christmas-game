@@ -3,7 +3,8 @@ import { INTRO_MS, INTRO_PULL_MS, type TutorialFrame, type TutorialPhase, type T
 import { clamp, type Point } from '../../sim/geometry';
 import { DEN, FIELD, MOTOR, PACK, SNOW, WINDOWS } from '../../sim/layout';
 import { placeholder } from '../assets/art';
-import { frameIndex, images } from '../assets/manifest';
+import { images } from '../assets/manifest';
+import { paintPose } from '../assets/designerPoses';
 
 type Anchor = Readonly<Point & { height?: number; radius?: number }>;
 export type TutorialAnchors = Readonly<Partial<Record<TutorialTargetId, Anchor | null>> & { den?: Readonly<Point> }>;
@@ -64,6 +65,7 @@ export class TutorialGuide {
   private readonly marker: Phaser.GameObjects.Graphics;
   private readonly lever: Phaser.GameObjects.Graphics;
   private readonly king: Phaser.GameObjects.Image;
+  private readonly kingFallback: string;
   private readonly lifetime = new AbortController();
   private readonly reduced: boolean;
   private readonly touch: boolean;
@@ -78,7 +80,8 @@ export class TutorialGuide {
     this.touch = options.touch ?? (navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches);
     this.marker = scene.add.graphics().setDepth(FIELD.height + 6).setVisible(false);
     this.lever = scene.add.graphics().setVisible(false);
-    this.king = scene.add.image(0, 0, introTexture(scene.textures), 0).setOrigin(...images[KING].origin).setVisible(false);
+    this.kingFallback = introTexture(scene.textures);
+    this.king = scene.add.image(0, 0, this.kingFallback, 0).setOrigin(...images[KING].origin).setVisible(false);
     this.makePanel(options.mount ?? canvas.parentElement ?? document.body);
     this.scene.events.once('shutdown', this.destroy);
     this.scene.events.once('destroy', this.destroy);
@@ -219,8 +222,9 @@ export class TutorialGuide {
     const bounce = this.reduced || (!walkingIn && !walkingOut) ? 0 : Math.abs(Math.sin(ms / 92)) * 5;
     const alpha = walkingOut ? clamp(1 - (t - .65) / .35, 0, 1) : clamp(.25 + ms / 280, .25, 1);
     const art = walkingIn || walkingOut ? 'walk' : 'scepter-windup';
-    this.king.setVisible(alpha > 0).setDepth(y).setPosition(x, y - bounce).setAlpha(alpha)
-      .setFlipX(walkingOut ? den.x < near.x : den.x > near.x).setFrame(frameIndex(KING, art));
+    paintPose(this.scene.textures, this.king, KING, art, art === 'walk' ? 'king_walk' : 'king_lever', this.reduced ? 0 : ms, 1, this.kingFallback)
+      .setVisible(alpha > 0).setDepth(y).setPosition(x, y - bounce).setAlpha(alpha)
+      .setFlipX(walkingOut ? den.x < near.x : den.x > near.x);
 
     const pivot = { x: drive.x + 29, y: drive.y - 63 };
     const tip = { x: pivot.x - 13 + 35 * pull, y: pivot.y - 30 + 16 * pull };

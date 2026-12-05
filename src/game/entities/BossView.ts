@@ -4,6 +4,7 @@ import { along, clamp, sub, unit } from '../../sim/geometry';
 import { FIELD } from '../../sim/layout';
 import { placeholder } from '../assets/art';
 import { frameIndex, images } from '../assets/manifest';
+import { designerFrame, paintPose } from '../assets/designerPoses';
 
 const KING = 'mouse-king';
 const FALLBACK = 'mouse-king-view-fallback';
@@ -194,15 +195,18 @@ export class BossView {
     const fade = defeated ? clamp(1 - this.deathAge / (this.reduced ? 180 : 680), 0, 1) : 1;
     const stride = !this.reduced && state.phase === 'patrol' ? Math.sin(state.phaseMs / 95) : 0;
     const sway = this.reduced ? 0 : stunned ? Math.sin(state.phaseMs / 115) * 6 : defeated ? this.deathAge / 12 : stride * 2;
-    const stockStun = (stunned || defeated) && this.crownless;
-    const texture = stockStun || this.texture;
-    const frame = stockStun ? '__BASE' : frameIndex(KING, frames[state.phase]);
-    if (this.actor.texture.key !== texture) this.actor.setTexture(texture, frame);
-    else if (this.actor.frame.name !== frame) this.actor.setFrame(frame);
+    const frame = frames[state.phase];
+    const clip = frame === 'walk' ? 'king_walk' : frame === 'scepter-windup' ? 'king_lever' : frame === 'stun' ? 'king_stun' : '';
+    const age = this.reduced ? 0 : state.phaseMs;
+    const stockStun = (stunned || defeated) && !designerFrame(this.scene.textures, clip, age) ? this.crownless : null;
+    if (stockStun) {
+      if (this.actor.texture.key !== stockStun) this.actor.setTexture(stockStun).setOrigin(...images[KING].origin).setScale(1);
+    }
+    else paintPose(this.scene.textures, this.actor, KING, frame, clip, age, 1, this.texture);
     this.actor.setVisible(fade > 0).setPosition(x, y - Math.abs(stride) * 4).setDepth(y).setFlipX(state.facing < 0)
       .setAngle(sway * state.facing).setAlpha(fade);
     this.effects.setVisible(fade > 0).setDepth(y + 1).setAlpha(fade);
-    if (stunned) this.drawStun(state);
+    if (stunned) this.drawStun(state, !!stockStun);
     if (this.flashAge < FLASH_MS) {
       const fade = (1 - this.flashAge / FLASH_MS) * (this.reduced ? .62 : .91);
       this.effects.fillStyle(0xffffff, fade).fillEllipse(x, y - 65, 96, 82)
@@ -210,17 +214,19 @@ export class BossView {
     }
   }
 
-  private drawStun(state: BossState) {
+  private drawStun(state: BossState, flyingCrown: boolean) {
     const g = this.effects;
     const { x, y } = state.pos;
-    const time = this.reduced ? 1 : Math.min(1, state.phaseMs / 370);
-    const angle = state.facing * (.16 + .62 * time);
-    const crown = { x: x + state.facing * (27 + 48 * time), y: y - 90 - Math.sin(Math.PI * time) * 57 + 21 * time };
-    const crownShape = [[-17, 7], [-21, -10], [-9, -4], [0, -17], [9, -4], [21, -10], [17, 7]].map(([a = 0, b = 0]) => ({
-      x: crown.x + a * Math.cos(angle) - b * Math.sin(angle), y: crown.y + a * Math.sin(angle) + b * Math.cos(angle),
-    }));
-    g.fillStyle(BRASS).fillPoints(crownShape, true).lineStyle(2, 0xffe3a3).strokePoints(crownShape, true);
-    g.fillStyle(RED).fillCircle(crown.x, crown.y + 1, 3);
+    if (flyingCrown) {
+      const time = this.reduced ? 1 : Math.min(1, state.phaseMs / 370);
+      const angle = state.facing * (.16 + .62 * time);
+      const crown = { x: x + state.facing * (27 + 48 * time), y: y - 90 - Math.sin(Math.PI * time) * 57 + 21 * time };
+      const crownShape = [[-17, 7], [-21, -10], [-9, -4], [0, -17], [9, -4], [21, -10], [17, 7]].map(([a = 0, b = 0]) => ({
+        x: crown.x + a * Math.cos(angle) - b * Math.sin(angle), y: crown.y + a * Math.sin(angle) + b * Math.cos(angle),
+      }));
+      g.fillStyle(BRASS).fillPoints(crownShape, true).lineStyle(2, 0xffe3a3).strokePoints(crownShape, true);
+      g.fillStyle(RED).fillCircle(crown.x, crown.y + 1, 3);
+    }
     const orbit = this.reduced ? 0 : state.phaseMs / 235;
     const strength = clamp((BOSS_STUN_MS - state.phaseMs) / 250, .3, 1);
     for (let i = 0; i < 3; i++) {

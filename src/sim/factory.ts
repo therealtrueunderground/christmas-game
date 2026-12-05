@@ -22,8 +22,8 @@ export type FactoryEvent =
   | { kind: 'assemble' | 'return-part' | 'pack-miss' | 'steal' | 'drop-part' | 'sabotage'; at: Point }
   | { kind: 'pack-pop'; at: Point; beats: number }
   | { kind: 'pack-done'; at: Point; perfect: boolean }
-  | { kind: 'deliver'; at: Point; from: Point; slot: 0 | 1; gold: boolean; points: number; toy: Toy }
-  | { kind: 'expire'; at: Point; slot: 0 | 1 };
+  | { kind: 'deliver'; at: Point; from: Point; slot: 0 | 1; orderId: number; gold: boolean; points: number; toy: Toy }
+  | { kind: 'expire'; at: Point; slot: 0 | 1; orderId: number };
 
 export type FactoryEvents = Pick<FactoryEvent[], 'push'>;
 export const ORDER_TICKS = 2700;
@@ -82,7 +82,7 @@ export function tickFactory(world: Board, hot: boolean, events: FactoryEvents) {
     if (order.until > world.tick) continue;
     removeOrder(world, order);
     world.integrity--;
-    events.push({ kind: 'expire', at: WINDOWS[order.slot], slot: order.slot });
+    events.push({ kind: 'expire', at: WINDOWS[order.slot], slot: order.slot, orderId: order.id });
     if (!world.integrity) {
       world.shiftOver = true; world.orders = []; world.carry = null; world.rhythm = null;
       return;
@@ -179,7 +179,7 @@ export function useStation(world: Board, events: FactoryEvents) {
     case 'deliver': {
       const points = (500 + (order.perfect ? 100 : 0)) * (gold ? 3 : 1);
       world.score += points; world.delivered++;
-      events.push({ kind: 'deliver', at, from: world.player, slot: order.slot, gold, points, toy: order.toy });
+      events.push({ kind: 'deliver', at, from: world.player, slot: order.slot, orderId: order.id, gold, points, toy: order.toy });
       removeOrder(world, order);
       break;
     }

@@ -1,10 +1,10 @@
 import { statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
-import { images, sounds } from './src/game/assets/manifest';
+import { designerImages, images, sounds } from './src/game/assets/manifest';
 
 const inventoryName = 'asset-inventory.json';
-const paths = [...Object.values(images), ...Object.values(sounds)].map(asset => asset.path);
+const paths = [...Object.values(images), ...Object.values(designerImages), ...Object.values(sounds)].map(asset => asset.path);
 const scan = () => JSON.stringify(paths.filter(path =>
   statSync(fileURLToPath(new URL(`./public/assets/${path}`, import.meta.url)), { throwIfNoEntry: false })?.isFile(),
 ));

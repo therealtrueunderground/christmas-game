@@ -68,6 +68,8 @@ button:disabled { background: #202b37de; color: #dac7aa; cursor: default; }
 #hud { z-index: 1; pointer-events: none; padding: 1.75% 2.25%; }
 .hud-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .hud-actions button { pointer-events: auto; }
+#touch-pause { width: 44px; min-height: 44px; padding: 0; vertical-align: top; touch-action: manipulation; }
+#touch-pause svg { display: block; margin: auto; }
 .order, .hint {
   width: fit-content;
   padding: .43em .68em;
@@ -95,6 +97,7 @@ button:disabled { background: #202b37de; color: #dac7aa; cursor: default; }
   --patience: #95d79c;
 }
 .order-card.gold { border-color: #ffdc8f; box-shadow: 0 0 12px #ffcf725c; color: #ffe6aa; }
+.order-card, .shift-progress { border-image: var(--art-order-frame, none) 14 / 4px; }
 .order-window { font-size: .85em; color: #c8dbdc; white-space: nowrap; }
 .order-card.gold .order-window { color: #ffd481; }
 .order-card[data-mood="impatient"] { --patience: #ffc474; }
@@ -117,6 +120,13 @@ button:disabled { background: #202b37de; color: #dac7aa; cursor: default; }
 }
 .hint { position: absolute; bottom: 2.7%; left: 50%; transform: translateX(-50%); margin: 0; max-width: 62%; text-align: center; }
 #hint:empty { display: none; }
+#hint:not(:empty)::before, #result-kicker::before {
+  content: ''; display: inline-block; width: 1.1em; height: 1.1em; margin-inline-end: .38em;
+  vertical-align: -.22em; background: var(--art-action-icon, none) center / contain no-repeat;
+  image-rendering: pixelated;
+}
+#hint[data-charge="small"]::before, #hint[data-charge="large"]::before { background-image: var(--art-snow-icon, none); }
+#result-kicker::before { background-image: var(--art-complete-icon, none); }
 #touch-controls { z-index: 2; pointer-events: none; --stick-size: clamp(60px, 10cqw, 120px); }
 .stick {
   position: absolute;
@@ -162,6 +172,7 @@ button:disabled { background: #202b37de; color: #dac7aa; cursor: default; }
 #shift-fill { display: block; height: 100%; background: #ffcb78; transform: scaleX(0); transform-origin: left; }
 #fever { color: #ffe19b; background: #654322; border-radius: 3px; padding-inline: 4px; width: fit-content; }
 .edge-alert { border-color: #f2a67b; }
+.edge-alert[data-alert="boss"] { background: #632733f5; border-color: #ffd477; color: #fff1c7; }
 @media (prefers-reduced-motion: no-preference) {
   .edge-alert:not([hidden]) { animation: alert-glow 1.4s ease-in-out infinite alternate; }
   @keyframes alert-glow { from { box-shadow: 0 0 0 1px #ff90681a; } to { box-shadow: 0 0 0 4px #ff90684f; } }

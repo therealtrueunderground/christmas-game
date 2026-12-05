@@ -66,7 +66,7 @@ export class Game extends Phaser.Scene {
     window.addEventListener('blur', () => this.setAttention(true), options);
     window.addEventListener('focus', () => this.setAttention(document.hidden), options);
     document.addEventListener('visibilitychange', () => this.setAttention(document.hidden || !document.hasFocus()), options);
-    this.audio.loop('bgm-workshop');
+    this.syncMusic();
     this.scene.launch('UIOverlay', { activeGame: this, audio });
     this.events.once('shutdown', () => {
       lifetime.abort();
@@ -114,6 +114,10 @@ export class Game extends Phaser.Scene {
     return true;
   }
 
+  syncMusic() {
+    this.audio.loop(this.run.boss.phase === 'dormant' ? 'bgm-workshop' : 'bgm-boss');
+  }
+
   update(_time: number, delta: number) {
     if (this.paused) return;
     if (this.freshFrame) { this.freshFrame = false; delta = 0; }
@@ -137,6 +141,8 @@ export class Game extends Phaser.Scene {
           case 'throw': this.audio.cue('sfx-throw'); break;
           case 'pickup': case 'assemble': case 'return-part': this.audio.cue('sfx-pickup'); break;
           case 'pack-pop': this.audio.cue('sfx-pack', .94 + event.beats * .13); break;
+          case 'miss': case 'drift': case 'thaw': case 'slip': case 'steal': case 'drop-part': case 'pack-miss': case 'pack-done':
+            this.audio.cue(`sfx-${event.kind}`); break;
           case 'deliver': this.audio.cue(event.gold ? 'sfx-gold-deliver' : 'sfx-deliver'); break;
           case 'expire': case 'sabotage': this.audio.cue('sfx-hit', .67); break;
           case 'den-warning': this.audio.cue('sfx-pack', 1.85); break;
@@ -152,7 +158,7 @@ export class Game extends Phaser.Scene {
     }
     for (const event of bossEvents) {
       switch (event.kind) {
-        case 'boss_entered': this.audio.cue('sfx-boss-laugh'); break;
+        case 'boss_entered': this.syncMusic(); this.audio.cue('sfx-boss-laugh'); break;
         case 'boss_telegraph': this.audio.cue('sfx-pack', .64); break;
         case 'boss_stunned': this.audio.cue('sfx-hit', .77); break;
         case 'boss_deflected': this.audio.cue('sfx-throw', .83); break;

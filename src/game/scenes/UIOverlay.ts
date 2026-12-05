@@ -80,8 +80,9 @@ export class UIOverlay extends Phaser.Scene {
   private readonly pausedBanner = element('paused');
   private readonly pauseMenu = element('pause-menu');
   private readonly resume = element('resume');
+  private readonly touchPause = element('touch-pause');
   private focusBeforePause: HTMLElement | null = null;
-  private readonly alerts = ['motor', 'thief', 'client-1', 'client-2'].map(key => {
+  private readonly alerts = ['boss', 'motor', 'thief', 'client-1', 'client-2'].map(key => {
     const marker = document.createElement('span'); marker.className = 'edge-alert'; marker.dataset.alert = key; marker.hidden = true;
     return marker;
   });
@@ -112,6 +113,7 @@ export class UIOverlay extends Phaser.Scene {
       if (marker instanceof HTMLElement) marker.style.left = `${100 * ([0, WAVES[1].durationMs, BOSS_ARRIVAL_MS][i] ?? 0) / BOSS_DEADLINE_MS}%`;
     });
     element('orders').replaceChildren(...this.cards.map(c => { c.id = 0; return c.node; }));
+    this.clearAlerts();
     element('edge-alerts').replaceChildren(...this.alerts);
     const lifetime = new AbortController();
     const options = { signal: lifetime.signal };
@@ -131,11 +133,13 @@ export class UIOverlay extends Phaser.Scene {
     element('exit').addEventListener('click', () => transition(false), options);
     element('pause-exit').addEventListener('click', () => transition(false), options);
     this.resume.addEventListener('click', () => activeGame.setManualPause(false), options);
+    const togglePause = () => activeGame.setManualPause(!activeGame.manualPause);
+    this.touchPause.addEventListener('click', togglePause, options);
     element('result-menu').addEventListener('click', () => transition(false), options);
     this.restart.addEventListener('click', () => transition(true), options);
     const toggleSound = () => {
       audio.setEnabled(!audio.enabled);
-      audio.loop('bgm-workshop');
+      activeGame.syncMusic();
     };
     this.soundButton.addEventListener('click', toggleSound, options);
     bindMenuKeys({
@@ -145,7 +149,7 @@ export class UIOverlay extends Phaser.Scene {
         if (activeGame.attentionPaused || this.closing) return;
         if (!records.root.hidden) records.close();
         else if (!this.result.hidden) transition(false);
-        else activeGame.setManualPause(!activeGame.manualPause);
+        else togglePause();
       },
       shortcut: code => {
         if (activeGame.attentionPaused || this.closing) return false;
@@ -171,6 +175,8 @@ export class UIOverlay extends Phaser.Scene {
     }, options);
     this.events.once('shutdown', () => {
       lifetime.abort();
+      this.touchPause.hidden = true;
+      this.clearAlerts();
       this.hud.hidden = this.result.hidden = this.upgradeScreen.hidden = this.pausedBanner.hidden = this.pauseMenu.hidden = true;
       this.hud.inert = this.upgradeScreen.inert = this.pauseMenu.inert = this.result.inert = false;
       element('stage').classList.remove('paused-world');
@@ -181,6 +187,8 @@ export class UIOverlay extends Phaser.Scene {
 
   update(_time: number, delta: number) {
     const { world, controls, run, paused, intro, manualPause, attentionPaused } = this.activeGame;
+    if (intro || world.shiftOver) this.clearAlerts();
+    this.touchPause.hidden = !controls.hasTouch || world.shiftOver;
     this.pausedBanner.hidden = !attentionPaused || !!this.summary;
     element('stage').classList.toggle('paused-world', paused);
     if (manualPause === this.pauseMenu.hidden) {
@@ -229,7 +237,7 @@ export class UIOverlay extends Phaser.Scene {
     this.hint.dataset.charge = world.charge ? (world.charge >= BIG_CHARGE ? 'large' : 'small') : 'none';
     this.hint.dataset.beats = String(world.rhythm?.beats ?? 0);
     this.updateCards(world, delta);
-    if (!intro) this.updateAlerts(world);
+    if (!intro && !world.shiftOver) this.updateAlerts(world);
     if (world.shiftOver) {
       const summary = runSummary(run);
       if (summary && !this.summary) this.showResult(summary);
@@ -318,10 +326,19 @@ export class UIOverlay extends Phaser.Scene {
     }
   }
 
+  private clearAlerts() {
+    for (const alert of this.alerts) {
+      alert.hidden = true;
+      text(alert, '');
+    }
+  }
+
   private updateAlerts(world: World) {
     const view = this.activeGame.cameras.main.worldView;
     const thief = world.mice[0];
+    const { boss } = this.activeGame.run;
     const items: ({ p: Point; title: string } | undefined)[] = [
+      boss.phase !== 'dormant' && boss.phase !== 'defeated' ? { p: boss.pos, title: '♛ Король' } : undefined,
       world.motor.mode === 'hot' || world.motor.sabotage ? { p: MOTOR, title: world.motor.sabotage ? 'Диверсант' : 'Привод' } : undefined,
       thief && world.orders.some(o => o.part.kind === 'stolen') ? { p: thief, title: 'Воришка' } : undefined,
       ...WINDOWS.map((p, slot) => world.orders.some(o => o.slot === slot && mood(o, world.tick) === 'angry') ? { p, title: `Окно ${slot + 1}` } : undefined),

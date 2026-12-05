@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { paintPose } from './assets/designerPoses';
 import { BEATS, RHYTHM_TICKS, beltPoint, isGold, mood, nextAction, partFrame, patience, type ItemFrame } from '../sim/factory';
 import { BENCH, CRATES, MOTOR, PACK, UNLOAD, WINDOWS } from '../sim/layout';
 import { FIELD, type World, type WorldEvent } from '../sim/world';
@@ -6,7 +7,13 @@ import { type Point } from '../sim/geometry';
 import { frameIndex, images } from './assets/manifest';
 
 type Art = Phaser.GameObjects.Image;
-type Flight = { art: Art; from: Point; to: Point; age: number; duration: number; height: number; gold: boolean; slot?: 0 | 1 };
+type Recipient = { slot: 0 | 1; orderId: number };
+type Flight = { art: Art; from: Point; to: Point; age: number; duration: number; height: number; gold: boolean; recipient?: Recipient };
+type Reaction = { orderId: number; kind: 'angry' | 'happy'; left: number };
+const customerKinds = [
+  ['chars_client_girl', 'client_girl'], ['chars_client_miner', 'client_miner'], ['chars_client_ayaz_ata', 'client_ayaz_ata'],
+] as const;
+const exitTime = 750, cheerTime = 510;
 const inks = { calm: 0x95d79c, impatient: 0xffc474, angry: 0xff776b };
 
 export class FactoryView {
@@ -16,8 +23,8 @@ export class FactoryView {
   private readonly clients: Art[];
   private readonly items = new Map<string, Art>();
   private readonly flights: Flight[] = [];
-  private readonly exits = [0, 0];
-  private readonly cheers = [0, 0];
+  private readonly reactions: (Reaction | undefined)[] = [];
+  private readonly customerKinds: readonly (typeof customerKinds)[number][];
   private pop = 0;
   private bow = 0;
   private miss = 0;
@@ -28,13 +35,14 @@ export class FactoryView {
     this.carry = this.toy('wrapped-gift');
     this.clients = WINDOWS.map(w => scene.add.image(w.x, w.y - 18, 'clients', frameIndex('clients', 'calm'))
       .setOrigin(...images.clients.origin).setDepth(w.y));
+    this.customerKinds = customerKinds.filter(([texture]) => scene.textures.exists(texture));
     this.drawStations();
   }
 
   event(event: WorldEvent) {
     if (event.kind === 'pickup') this.send(event.frame === 'materials' ? 'red-wagon' : event.frame, event.at, event.to, 120, 32, event.gold);
-    if (event.kind === 'deliver') this.send('wrapped-gift', event.from, event.at, 480, 105, event.gold, event.slot);
-    if (event.kind === 'expire') this.exits[event.slot] = 750;
+    if (event.kind === 'deliver') this.send('wrapped-gift', event.from, event.at, 480, 105, event.gold, event);
+    if (event.kind === 'expire') this.reactions[event.slot] = { orderId: event.orderId, kind: 'angry', left: exitTime };
     if (event.kind === 'pack-pop') this.pop = 150;
     if (event.kind === 'pack-done') this.bow = 620;
     if (event.kind === 'pack-miss') this.miss = 240;
@@ -129,19 +137,29 @@ export class FactoryView {
   private drawClients(world: World, time: number, delta: number) {
     WINDOWS.forEach((w, i) => {
       const art = this.clients[i]; if (!art) return;
-      let exit = Math.max(0, (this.exits[i] ?? 0) - delta), cheer = Math.max(0, (this.cheers[i] ?? 0) - delta);
-      this.exits[i] = exit; this.cheers[i] = cheer;
-      const order = world.orders.find(o => o.slot === i);
-      const incoming = this.flights.some(f => f.slot === i);
-      if (!order && !exit && !cheer && !incoming) { art.setVisible(false); return; }
-      if (order) { exit = 0; cheer = 0; }
-      const state = order ? mood(order, world.tick) : exit ? 'angry' : 'happy';
+      let reaction = this.reactions[i];
+      if (reaction && (reaction.left -= delta) <= 0) reaction = this.reactions[i] = undefined;
+      const incoming = this.flights.find(f => f.recipient?.slot === i)?.recipient;
+      const order = reaction || incoming ? undefined : world.orders.find(o => o.slot === i);
+      const orderId = reaction?.orderId ?? incoming?.orderId ?? order?.id;
+      if (orderId === undefined) { art.setVisible(false); return; }
+      const exit = reaction?.kind === 'angry' ? reaction.left : 0;
+      const cheer = reaction?.kind === 'happy' ? reaction.left : 0;
+      const state = reaction?.kind ?? (order ? mood(order, world.tick) : 'calm');
+      const customer = this.customerKinds.length ? this.customerKinds[(orderId - 1) % this.customerKinds.length] : undefined;
       const agitated = state === 'angry';
       const shift = agitated && !this.reduced ? Math.sin(time / 24) * 2.8 : 0;
-      const jump = cheer && !this.reduced ? Math.sin(Math.PI * (1 - cheer / 510)) * 28 : 0;
-      const retreat = exit ? 1 - exit / 750 : 0;
-      art.setVisible(true).setFrame(frameIndex('clients', incoming ? 'calm' : state)).setPosition(w.x + shift + (this.reduced ? 0 : retreat * 64), w.y - 18 - jump)
+      const jump = cheer && !this.reduced ? Math.sin(Math.PI * (1 - cheer / cheerTime)) * 28 : 0;
+      const retreat = exit ? 1 - exit / exitTime : 0;
+      const clip = customer ? `${customer[1]}_${state === 'happy' ? 'happy' : 'wait'}` : '';
+      paintPose(this.scene.textures, art, 'clients', state, clip, 0)
+        .setVisible(true).setPosition(w.x + shift + (this.reduced ? 0 : retreat * 64), w.y - 18 - jump)
         .setAlpha(exit ? Math.min(1, exit / 410) : 1);
+      if (exit) {
+        const flash = Math.min(1, exit / 300);
+        this.signals.fillStyle(0xcd4c48, flash * .42).fillCircle(w.x, w.y - 62, 41)
+          .lineStyle(3, 0xffa99a, flash).strokeEllipse(w.x, w.y - 17, 144, 37);
+      }
       if (order) {
         const fraction = patience(order, world.tick);
         this.signals.fillStyle(0x202839, .95).fillRoundedRect(w.x - 36, w.y - 112, 72, 8, 4);
@@ -191,9 +209,9 @@ export class FactoryView {
     this.signals.lineStyle(2, 0xffd879, .8).strokeCircle(x, y, r);
   }
 
-  private send(frame: ItemFrame, from: Point, to: Point, duration: number, height: number, gold: boolean, slot?: 0 | 1) {
+  private send(frame: ItemFrame, from: Point, to: Point, duration: number, height: number, gold: boolean, recipient?: Recipient) {
     const art = this.toy(frame).setDepth(FIELD.height + 2).setVisible(true).setScale(.85);
-    this.flights.push({ art, from, to, age: 0, duration, height, gold, slot });
+    this.flights.push({ art, from, to, age: 0, duration, height, gold, recipient });
   }
 
   private drawFlights(delta: number) {
@@ -201,7 +219,9 @@ export class FactoryView {
       const f = this.flights[i]; if (!f) continue;
       f.age += delta;
       if (f.age >= f.duration) {
-        if (f.slot !== undefined) this.cheers[f.slot] = 510;
+        if (f.recipient && this.reactions[f.recipient.slot]?.kind !== 'angry') {
+          this.reactions[f.recipient.slot] = { orderId: f.recipient.orderId, kind: 'happy', left: cheerTime };
+        }
         f.art.destroy(); this.flights.splice(i, 1); continue;
       }
       const u = f.age / f.duration;

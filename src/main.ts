@@ -9,6 +9,7 @@ new Phaser.Game({
   type: Phaser.CANVAS,
   parent: 'playfield',
   backgroundColor: '#242d3b',
+  pixelArt: true,
   width: 1280,
   height: 720,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },

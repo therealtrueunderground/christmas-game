@@ -1,11 +1,12 @@
 import type Phaser from 'phaser';
-import { FIELD, PACK, SNOW, MAX_CHARGE, shot, type Point, type World, type WorldEvent } from '../sim/world';
+import { FIELD, PACK, SNOW, MAX_CHARGE, TICK_MS, shot, type Point, type World, type WorldEvent } from '../sim/world';
 import { FactoryView } from './FactoryView';
-import { BELT, BENCH, DEN, MOTOR, RAILS, TREE } from '../sim/layout';
+import { BELT, BENCH, DEN, FLOOR, MOTOR, RAILS, TREE } from '../sim/layout';
 import { SnowEffects } from './SnowEffects';
 import { frameIndex, images, type ImageId } from './assets/manifest';
 import { DEN_WARNING_TICKS, driveProtected, DRIVE_FROST_TICKS } from '../sim/raids';
 import { mouseAppearance } from './mouseAppearance';
+import { paintPose } from './assets/designerPoses';
 
 function placed(scene: Phaser.Scene, id: ImageId, x: number, y: number, frame?: string) {
   return scene.add.image(x, y, id, frame === undefined ? undefined : frameIndex(id, frame)).setOrigin(...images[id].origin).setDepth(y);
@@ -31,8 +32,17 @@ export class WorkshopView {
   readonly actor: Phaser.GameObjects.Image;
 
   constructor(private readonly scene: Phaser.Scene, world: World, private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    placed(scene, 'workshop-floor', 0, 0).setDepth(-30);
-    scene.add.rectangle(0, 0, FIELD.width, 320, 0x243a55).setOrigin(0).setDepth(-29);
+    const background = placed(scene, 'workshop-floor', 0, 0).setDepth(-30);
+    if (background.texture.getSourceImage() instanceof HTMLImageElement) {
+      // The painted floor has props at different coordinates from the round's colliders.
+      background.setCrop(0, 0, FIELD.width, FLOOR.top);
+      const floorHeight = FIELD.height - FLOOR.top;
+      scene.add.rectangle(0, FLOOR.top, FIELD.width, floorHeight, 0x57404a).setOrigin(0).setDepth(-30);
+      if (scene.textures.exists('env_floor_wood')) {
+        scene.add.tileSprite(0, FLOOR.top, FIELD.width, floorHeight, 'env_floor_wood').setOrigin(0).setDepth(-29).setTileScale(.72);
+        scene.add.rectangle(0, FLOOR.top, FIELD.width, floorHeight, 0x362c48, .53).setOrigin(0).setDepth(-28);
+      }
+    } else scene.add.rectangle(0, 0, FIELD.width, FLOOR.top, 0x243a55).setOrigin(0).setDepth(-29);
     this.weather = scene.add.graphics().setDepth(-28);
     placed(scene, 'windows-frame', 0, 0).setDepth(-27);
     this.belt = scene.add.graphics().setDepth(-5);
@@ -76,13 +86,19 @@ export class WorkshopView {
     this.last = p;
     const phase = Math.floor(this.walked / 13);
     const frame = world.throwTicks ? (world.throwTicks > 7 ? 'throw-1' : 'throw-2') : world.charge ? `roll-${1 + phase % 2}` : moved ? `walk-${1 + phase % 3}` : 'idle';
-    this.actor.setPosition(p.x, p.y).setDepth(p.y).setFlipX(this.direction < 0).setFrame(frameIndex('nutcracker', frame));
+    const clip = world.throwTicks ? 'nut_throw' : world.charge ? 'nut_push' : world.rhythm ? 'nut_work' : moved ? 'nut_walk' : 'nut_idle';
+    const poseTime = world.throwTicks ? (14 - world.throwTicks) * TICK_MS : world.tick * TICK_MS;
+    paintPose(this.scene.textures, this.actor, 'nutcracker', frame, clip, poseTime)
+      .setPosition(p.x, p.y).setDepth(p.y).setFlipX(this.direction < 0);
     world.mice.forEach((mouse, i) => {
       const art = mouse.stun ? 'stun' : mouse.slip ? 'slip' : i ? 'saboteur' : 'thief';
       const sprite = this.mice[i] ?? (this.mice[i] = placed(this.scene, 'mice', mouse.x, mouse.y, art));
       const { alpha, scale } = mouseAppearance(mouse, world.tick);
-      sprite.setVisible(alpha > 0).setAlpha(alpha).setScale(scale).setPosition(mouse.x, mouse.y).setDepth(mouse.y).setFlipX(mouse.vx < 0)
-        .setAngle(mouse.slip && !this.reduced ? (46 - mouse.slip) * 20 * (i ? -1 : 1) : 0).setFrame(frameIndex('mice', art));
+      const clip = mouse.stun ? i ? 'saboteur_stun' : 'mouse_stun' : mouse.slip ? '' : i ? 'saboteur_run'
+        : world.raid?.mode === 'escape' && world.orders.some(order => order.part.kind === 'stolen') ? 'mouse_carry' : 'mouse_run';
+      paintPose(this.scene.textures, sprite, 'mice', art, clip, mouse.vx || mouse.vy ? world.tick * TICK_MS : 0, scale)
+        .setVisible(alpha > 0).setAlpha(alpha).setPosition(mouse.x, mouse.y).setDepth(mouse.y).setFlipX(mouse.vx < 0)
+        .setAngle(mouse.slip && !this.reduced ? (46 - mouse.slip) * 20 * (i ? -1 : 1) : 0);
     });
     this.factory.draw(world, this.direction, time, delta);
     this.paintBelt(world);
