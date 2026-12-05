@@ -9,7 +9,7 @@ export const ru = {
   'loading.failed': 'Не удалось загрузить картинки. Проверь соединение.',
   'loading.retry': 'Ещё раз',
 
-  'menu.campaign': 'Кампания',
+  'menu.campaign': 'Играть',
   'menu.endless': 'Бесконечная смена',
   'menu.records': 'Рекорды',
   'menu.settings': 'Настройки',
