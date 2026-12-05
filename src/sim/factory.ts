@@ -1,187 +1,209 @@
-import { clamp, distance, type Point } from './geometry';
-import { BELT, BENCH, CRATES, PACK, UNLOAD, WINDOWS } from './layout';
+// The toy line: crate -> workbench -> belt -> packing table -> issue window.
+import { BELT_PATH, STATIONS, type StationId } from '../config/hall';
+import { distance, type Point } from './geometry';
+import { nextRandom, pick } from './random';
+import { breakCombo, POINTS, scoreSuccess } from './scoring';
+import { CLIENTS, GOLD_TOYS, isGold, PLAIN_TOYS, seconds, type Order, type Player, type World, type WorldEvent } from './types';
 
-const rare = ['golden-dombra', 'ornament-yurt', 'karaganda-coal'] as const;
-export type Toy = 'rabbit' | 'locomotive' | typeof rare[number];
-export type ItemFrame = Toy | 'red-wagon' | 'wrapped-gift';
-export type Part = { kind: 'attached' | 'stolen' | 'lost' | 'held' } | { kind: 'dropped'; at: Point };
-export type Order = {
-  id: number; slot: 0 | 1; toy: Toy; until: number; patienceTicks?: number; stage: 'parts' | 'bench' | 'belt' | 'collect' | 'pack' | 'window';
-  part: Part; travel: number; robbed: boolean; perfect: boolean;
-};
-export type Carry = { kind: 'materials' | 'toy' | 'gift' | 'part'; orderId: number; frame: ItemFrame };
-export type Rhythm = { orderId: number; start: number; beats: number; perfect: boolean };
-export type FactoryState = {
-  orders: Order[]; carry: Carry | null; rhythm: Rhythm | null; integrity: number; delivered: number; shiftOver: boolean;
-  nextOrderAt: number; orderSeq: number; rng: number; orderLimit: 0 | 1 | 2;
-};
-type Board = FactoryState & { player: Point; tick: number; score: number; directed?: boolean; modifiers?: { partPickupRadius: number } };
+const PATIENCE = seconds(55);
+const FIRST_TUTORIAL_PATIENCE = seconds(110);
+const ASSEMBLE_TICKS = 45;
+const BELT_SPEED = 3.2;
+const BELT_GAP = 90;
+const PICK_REACH = 75;
 
-export type FactoryEvent =
-  | { kind: 'pickup'; at: Point; to: Point; frame: ItemFrame | 'materials'; gold: boolean }
-  | { kind: 'assemble' | 'return-part' | 'pack-miss' | 'steal' | 'drop-part' | 'sabotage'; at: Point }
-  | { kind: 'pack-pop'; at: Point; beats: number }
-  | { kind: 'pack-done'; at: Point; perfect: boolean }
-  | { kind: 'deliver'; at: Point; from: Point; slot: 0 | 1; orderId: number; gold: boolean; points: number; toy: Toy }
-  | { kind: 'expire'; at: Point; slot: 0 | 1; orderId: number };
+/** Beat times of the packing rhythm, in ticks after the first press. */
+export const PACK_BEATS = [0, 36, 72] as const;
+export const BEAT_WINDOW = 11;
+export const PERFECT_WINDOW = 5;
 
-export type FactoryEvents = Pick<FactoryEvent[], 'push'>;
-export const ORDER_TICKS = 2700;
-export const RHYTHM_TICKS = 90;
-export const BEATS = [0, 40, 80] as const;
-const beltTurn = BELT[1].x - BELT[0].x;
-export const BELT_LENGTH = beltTurn + BELT[2].y - BELT[1].y;
-export const TOY_NAME: Readonly<Record<Toy, string>> = {
-  rabbit: 'Заяц', locomotive: 'Паровоз', 'golden-dombra': 'Золотая домбра', 'ornament-yurt': 'Ёлочная юрта', 'karaganda-coal': 'Карагандинский уголёк',
-};
-export const isGold = (toy: Toy) => toy !== 'rabbit' && toy !== 'locomotive';
-export const partFrame = (order: Order): ItemFrame => order.toy === 'locomotive' ? 'red-wagon' : order.toy;
-export const beltPoint = (distance: number): Point => ({ x: BELT[0].x + Math.min(distance, beltTurn), y: BELT[0].y + Math.max(0, distance - beltTurn) });
-export const patience = (order: Order, tick: number) => clamp((order.until - tick) / (order.patienceTicks ?? ORDER_TICKS), 0, 1);
-export const mood = (order: Order, tick: number) => patience(order, tick) <= .25 ? 'angry' : patience(order, tick) <= .55 ? 'impatient' : 'calm';
+const segments = BELT_PATH.slice(1).map((to, i) => ({ from: BELT_PATH[i]!, to, length: distance(BELT_PATH[i]!, to) }));
+export const BELT_LENGTH = segments.reduce((sum, s) => sum + s.length, 0);
 
-export function drawToy(chance: number, pick: number, goldenChance = .18): Toy {
-  if (chance < goldenChance) return rare[Math.floor(pick * rare.length)] ?? rare[0];
-  return pick < .5 ? 'rabbit' : 'locomotive';
-}
-
-function random(state: FactoryState) {
-  state.rng = (Math.imul(state.rng, 1664525) + 1013904223) >>> 0;
-  return state.rng / 0x100000000;
-}
-
-export function queueOrder(state: FactoryState, tick: number, slot: 0 | 1, goldenChance = .18, patienceTicks = ORDER_TICKS) {
-  const toy = drawToy(random(state), random(state), goldenChance);
-  state.orders.push({ id: ++state.orderSeq, slot, toy, until: tick + patienceTicks, patienceTicks, stage: 'parts',
-    part: { kind: 'attached' }, travel: 0, robbed: false, perfect: false });
-}
-
-function fillOrders(state: FactoryState, tick: number) {
-  while (state.orders.length < state.orderLimit) {
-    const slot: 0 | 1 = state.orderLimit === 1 ? (state.orderSeq % 2 === 0 ? 0 : 1) : state.orders.some(o => o.slot === 0) ? 1 : 0;
-    queueOrder(state, tick, slot);
-  }
-}
-
-export function createFactory(seed: number, orderLimit: FactoryState['orderLimit']): FactoryState {
-  const state: FactoryState = { orders: [], carry: null, rhythm: null, integrity: 3, delivered: 0, shiftOver: false,
-    nextOrderAt: 0, orderSeq: 0, rng: seed >>> 0, orderLimit };
-  fillOrders(state, 0);
-  return state;
-}
-
-function removeOrder(world: Board, order: Order) {
-  world.orders = world.orders.filter(o => o.id !== order.id);
-  if (world.carry?.orderId === order.id) world.carry = null;
-  if (world.rhythm?.orderId === order.id) world.rhythm = null;
-  world.nextOrderAt = world.tick + 84;
-}
-
-export function tickFactory(world: Board, hot: boolean, events: FactoryEvents) {
-  for (const order of world.orders) {
-    if (order.until > world.tick) continue;
-    removeOrder(world, order);
-    world.integrity--;
-    events.push({ kind: 'expire', at: WINDOWS[order.slot], slot: order.slot, orderId: order.id });
-    if (!world.integrity) {
-      world.shiftOver = true; world.orders = []; world.carry = null; world.rhythm = null;
-      return;
+export function beltPoint(travel: number): Point {
+  let left = Math.max(0, travel);
+  for (const s of segments) {
+    if (left <= s.length) {
+      const u = left / s.length;
+      return { x: s.from.x + (s.to.x - s.from.x) * u, y: s.from.y + (s.to.y - s.from.y) * u };
     }
+    left -= s.length;
   }
-  if (!world.directed && world.tick >= world.nextOrderAt) fillOrders(world, world.tick);
-  if (world.rhythm && (world.tick - world.rhythm.start >= RHYTHM_TICKS || distance(world.player, PACK) > PACK.reach)) {
-    world.rhythm = null;
-    events.push({ kind: 'pack-miss', at: PACK });
+  return { ...BELT_PATH[BELT_PATH.length - 1]! };
+}
+
+export const orderById = (world: World, id: number | null) => (id === null ? undefined : world.orders.find(o => o.id === id));
+export const patienceLeft = (order: Order, tick: number) => Math.max(0, Math.min(1, (order.deadline - tick) / order.patience));
+export const mood = (order: Order, tick: number) => {
+  const left = patienceLeft(order, tick);
+  return left <= .25 ? 'angry' : left <= .55 ? 'impatient' : 'calm';
+};
+const near = (player: Player, station: StationId) => distance(player, STATIONS[station]) <= STATIONS[station].reach;
+
+// ---- Orders -------------------------------------------------------------
+
+function newOrder(world: World, events: WorldEvent[]) {
+  const gold = nextRandom(world.rng) < world.stage.goldChance;
+  const last = world.orders[world.orders.length - 1]?.client;
+  const client = pick(world.rng, CLIENTS.filter(c => c !== last));
+  const first = world.tutorial && world.delivered === 0 && world.orders.length === 0;
+  const patience = Math.round((first ? FIRST_TUTORIAL_PATIENCE : PATIENCE) * world.tuning.patience);
+  world.orders.push({ id: ++world.serial, toy: pick(world.rng, gold ? GOLD_TOYS : PLAIN_TOYS), client, stage: 'crate', travel: 0,
+    at: null, deadline: world.tick + patience, patience, perfect: false });
+  events.push({ kind: 'order-new', at: STATIONS.window, client });
+}
+
+function finish(world: World, order: Order) {
+  world.orders = world.orders.filter(o => o !== order);
+  for (const player of world.players) {
+    if (player.carry === order.id) player.carry = null;
+    if (player.work?.orderId === order.id) player.work = null;
   }
-  if (hot) return;
-  for (const order of world.orders) {
-    if (order.stage !== 'belt') continue;
-    const ahead = world.orders.filter(o => o.id !== order.id && o.stage === 'belt' && o.travel > order.travel);
-    const limit = Math.min(BELT_LENGTH, ...ahead.map(o => o.travel - 66));
-    order.travel = Math.max(order.travel, Math.min(limit, order.travel + 2.6));
-    if (order.travel === BELT_LENGTH && order.part.kind === 'attached') order.stage = 'collect';
+  for (const mouse of world.mice) if (mouse.carrying === order.id) mouse.carrying = null;
+  world.nextOrderAt = Math.max(world.nextOrderAt, world.tick + seconds(world.stage.orderGap));
+}
+
+export function tickOrders(world: World, events: WorldEvent[]) {
+  if (world.orders.length < world.stage.maxOrders && world.tick >= world.nextOrderAt) {
+    newOrder(world, events);
+    world.nextOrderAt = world.tick + seconds(world.stage.orderGap);
+  }
+  for (const order of [...world.orders]) {
+    if (world.tick < order.deadline) continue;
+    finish(world, order);
+    world.integrity = Math.max(0, world.integrity - 1);
+    events.push({ kind: 'order-expired', at: STATIONS.window, client: order.client });
+    breakCombo(world, events, STATIONS.window);
   }
 }
 
-type Station = Point & { reach: number };
-export type Action = { kind: 'loot' | 'deliver' | 'pack' | 'assemble' | 'materials' | 'collect' | 'return' | 'spare'; order: Order; at: Point };
-
-export function nextAction(world: Board): Action | null {
-  if (world.shiftOver) return null;
-  const near = (p: Station) => distance(world.player, p) <= p.reach;
-  const held = world.carry;
-  if (!held) {
-    for (const order of world.orders) {
-      if (order.part.kind === 'dropped' && distance(world.player, order.part.at) <= 78 * (world.modifiers?.partPickupRadius ?? 1)) return { kind: 'loot', order, at: order.part.at };
-    }
-    const item = world.orders.find(o => o.stage === 'collect');
-    if (item && near(UNLOAD)) return { kind: 'collect', order: item, at: UNLOAD };
-    const lost = world.orders.find(o => o.part.kind === 'lost');
-    if (lost && near(CRATES)) return { kind: 'spare', order: lost, at: CRATES };
-    const parts = world.orders.find(o => o.stage === 'parts');
-    return parts && near(CRATES) ? { kind: 'materials', order: parts, at: CRATES } : null;
+export function tickBelt(world: World) {
+  if (world.drive.mode === 'hot') return;
+  world.drive.belt += BELT_SPEED;
+  const riding = world.orders.filter(o => o.stage === 'belt').sort((a, b) => b.travel - a.travel);
+  let limit = BELT_LENGTH;
+  for (const order of riding) {
+    order.travel = Math.min(order.travel + BELT_SPEED, limit);
+    limit = Math.max(0, order.travel - BELT_GAP);
+    if (order.travel >= BELT_LENGTH) order.stage = 'table';
   }
-  const order = world.orders.find(o => o.id === held.orderId);
-  if (!order) return null;
-  const window = WINDOWS[order.slot];
-  if (held.kind === 'gift' && near(window)) return { kind: 'deliver', order, at: window };
-  if (held.kind === 'toy' && near(PACK)) return { kind: 'pack', order, at: PACK };
-  if (held.kind === 'part' && near(UNLOAD)) return { kind: 'return', order, at: UNLOAD };
-  if (held.kind === 'materials' && near(BENCH) && !world.orders.some(o => o.stage === 'belt' && o.travel < 66)) return { kind: 'assemble', order, at: BENCH };
+}
+
+const beltStartFree = (world: World) => !world.orders.some(o => o.stage === 'belt' && o.travel < BELT_GAP);
+
+// ---- Stations ---------------------------------------------------------------
+
+export type ActionKind = 'take-parts' | 'assemble' | 'pack' | 'pack-beat' | 'deliver' | 'pick-toy' | 'belt-busy';
+export type Action = { kind: ActionKind; order: Order; at: Point };
+
+/** What pressing the action button would do right now (also drives the on-screen hint). */
+export function availableAction(world: World, player: Player): Action | null {
+  if (player.stun || player.charge || world.phase !== 'play') return null;
+  const work = player.work;
+  if (work) {
+    const order = orderById(world, work.orderId);
+    return work.kind === 'pack' && order ? { kind: 'pack-beat', order, at: STATIONS.packTable } : null;
+  }
+  const held = orderById(world, player.carry);
+  if (held) {
+    if (held.stage === 'parts' && near(player, 'workbench')) {
+      return { kind: beltStartFree(world) ? 'assemble' : 'belt-busy', order: held, at: STATIONS.workbench };
+    }
+    if (held.stage === 'toy' && near(player, 'packTable')) return { kind: 'pack', order: held, at: STATIONS.packTable };
+    if (held.stage === 'gift' && near(player, 'window')) return { kind: 'deliver', order: held, at: STATIONS.window };
+    return null;
+  }
+  const loose = world.orders.find(o => o.stage === 'floor' && o.at && distance(player, o.at) <= PICK_REACH);
+  if (loose?.at) return { kind: 'pick-toy', order: loose, at: loose.at };
+  const ready = world.orders.find(o => o.stage === 'table');
+  if (ready && near(player, 'packTable')) return { kind: 'pack', order: ready, at: STATIONS.packTable };
+  const waiting = world.orders.filter(o => o.stage === 'crate').sort((a, b) => a.deadline - b.deadline)[0];
+  if (waiting && near(player, 'crate')) return { kind: 'take-parts', order: waiting, at: STATIONS.crate };
   return null;
 }
 
-export function useStation(world: Board, events: FactoryEvents) {
-  const action = nextAction(world);
+export function useStation(world: World, player: Player, events: WorldEvent[]) {
+  const action = availableAction(world, player);
   if (!action) return;
-  const { order, at, kind } = action;
-  const gold = isGold(order.toy);
-  const pick = (held: Carry['kind'], frame: ItemFrame) => {
-    world.carry = { kind: held, orderId: order.id, frame };
-    events.push({ kind: 'pickup', at, to: world.player, frame: held === 'materials' ? 'materials' : frame, gold });
-  };
-  switch (kind) {
-    case 'loot': case 'spare':
-      order.part = { kind: 'held' }; pick('part', partFrame(order)); break;
-    case 'materials':
-      order.stage = 'bench'; pick('materials', partFrame(order)); break;
+  const { order, at } = action;
+  const who = player.id;
+  switch (action.kind) {
+    case 'take-parts':
+      order.stage = 'parts'; player.carry = order.id;
+      events.push({ kind: 'take-parts', at, player: who });
+      break;
     case 'assemble':
-      order.stage = 'belt'; world.carry = null; events.push({ kind: 'assemble', at }); break;
-    case 'collect':
-      order.stage = 'pack'; pick('toy', order.toy); break;
-    case 'return':
-      order.part = { kind: 'attached' };
-      if (order.travel === BELT_LENGTH) order.stage = 'collect';
-      world.carry = null;
-      events.push({ kind: 'return-part', at });
+      order.stage = 'bench';
+      player.work = { kind: 'assemble', orderId: order.id, done: 0 };
+      events.push({ kind: 'assemble-start', at, player: who });
       break;
-    case 'pack': {
-      const meter = world.rhythm;
-      if (!meter) {
-        world.rhythm = { orderId: order.id, start: world.tick, beats: 1, perfect: true };
-        events.push({ kind: 'pack-pop', at, beats: 1 });
-        break;
-      }
-      const beat = BEATS[meter.beats];
-      if (beat === undefined) break;
-      const error = Math.abs(world.tick - meter.start - beat);
-      if (error > 9) { meter.perfect = false; events.push({ kind: 'pack-miss', at }); break; }
-      meter.beats++;
-      meter.perfect &&= error <= 4;
-      events.push({ kind: 'pack-pop', at, beats: meter.beats });
-      if (meter.beats === BEATS.length) {
-        order.stage = 'window'; order.perfect = meter.perfect;
-        world.rhythm = null; world.carry = { kind: 'gift', orderId: order.id, frame: 'wrapped-gift' };
-        events.push({ kind: 'pack-done', at, perfect: order.perfect });
-      }
+    case 'pick-toy':
+      order.stage = 'toy'; order.at = null; player.carry = order.id;
+      events.push({ kind: 'pick-toy', at, player: who });
       break;
-    }
+    case 'pack':
+      order.stage = 'packing'; player.carry = null;
+      player.work = { kind: 'pack', orderId: order.id, start: world.tick, beats: 1, perfect: true };
+      events.push({ kind: 'pack-beat', at, beat: 1, perfect: true, player: who });
+      break;
+    case 'pack-beat':
+      packBeat(world, player, order, events);
+      break;
     case 'deliver': {
-      const points = (500 + (order.perfect ? 100 : 0)) * (gold ? 3 : 1);
-      world.score += points; world.delivered++;
-      events.push({ kind: 'deliver', at, from: world.player, slot: order.slot, orderId: order.id, gold, points, toy: order.toy });
-      removeOrder(world, order);
+      const base = (POINTS.deliver + (order.perfect ? POINTS.perfectPack : 0)) * (isGold(order.toy) ? POINTS.goldFactor : 1);
+      const { points, combo } = scoreSuccess(world, base);
+      world.delivered++;
+      events.push({ kind: 'deliver', at, toy: order.toy, client: order.client, points, combo, player: who });
+      finish(world, order);
       break;
     }
+    case 'belt-busy':
+      break;
   }
 }
+
+function packBeat(world: World, player: Player, order: Order, events: WorldEvent[]) {
+  const work = player.work;
+  if (work?.kind !== 'pack') return;
+  const beat = PACK_BEATS[work.beats];
+  if (beat === undefined) return;
+  const error = Math.abs(world.tick - work.start - beat);
+  if (error > BEAT_WINDOW) {
+    work.perfect = false;
+    events.push({ kind: 'pack-miss', at: STATIONS.packTable, player: player.id });
+    return;
+  }
+  work.beats++;
+  work.perfect &&= error <= PERFECT_WINDOW;
+  events.push({ kind: 'pack-beat', at: STATIONS.packTable, beat: work.beats, perfect: error <= PERFECT_WINDOW, player: player.id });
+  if (work.beats < PACK_BEATS.length) return;
+  order.stage = 'gift';
+  order.perfect = work.perfect;
+  player.work = null;
+  player.carry = order.id;
+  const { points, combo } = work.perfect ? scoreSuccess(world, POINTS.perfectPack) : { points: 0, combo: 0 };
+  events.push({ kind: 'pack-done', at: STATIONS.packTable, perfect: work.perfect, player: player.id, points, combo });
+}
+
+/** Hands keep working between presses: hammering finishes by itself, a missed rhythm gives up. */
+export function tickWork(world: World, player: Player, events: WorldEvent[]) {
+  const work = player.work;
+  if (!work) return;
+  const order = orderById(world, work.orderId);
+  if (!order) { player.work = null; return; }
+  if (work.kind === 'assemble') {
+    work.done += world.modifiers.handSpeed;
+    if (work.done < ASSEMBLE_TICKS) return;
+    player.work = null; player.carry = null;
+    order.stage = 'belt'; order.travel = 0;
+    events.push({ kind: 'assemble-done', at: STATIONS.workbench, player: player.id });
+    return;
+  }
+  if (world.tick - work.start > PACK_BEATS[PACK_BEATS.length - 1]! + BEAT_WINDOW || !near(player, 'packTable')) {
+    player.work = null;
+    order.stage = 'table';
+    events.push({ kind: 'pack-miss', at: STATIONS.packTable, player: player.id });
+  }
+}
+
+export const ASSEMBLE_DURATION = ASSEMBLE_TICKS;
