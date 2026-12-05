@@ -1,0 +1,82 @@
+{
+ "parts_crate": {
+  "file": "env/cut/parts_crate.png",
+  "bbox": [
+   127,
+   515,
+   295,
+   653
+  ],
+  "depth_y": 644
+ },
+ "workbench": {
+  "file": "env/cut/workbench.png",
+  "bbox": [
+   309,
+   427,
+   576,
+   634
+  ],
+  "depth_y": 638
+ },
+ "pack_table": {
+  "file": "env/cut/pack_table.png",
+  "bbox": [
+   1357,
+   455,
+   1627,
+   680
+  ],
+  "depth_y": 644
+ },
+ "shelf_top": {
+  "file": "env/cut/shelf_top.png",
+  "bbox": [
+   1559,
+   677,
+   1820,
+   809
+  ],
+  "depth_y": 806
+ },
+ "shelf_bottom": {
+  "file": "env/cut/shelf_bottom.png",
+  "bbox": [
+   1567,
+   836,
+   1828,
+   971
+  ],
+  "depth_y": 969
+ },
+ "boiler": {
+  "file": "env/cut/boiler.png",
+  "bbox": [
+   1032,
+   936,
+   1317,
+   1161
+  ],
+  "depth_y": 1156
+ },
+ "throne": {
+  "file": "env/cut/throne.png",
+  "bbox": [
+   1548,
+   1008,
+   1707,
+   1167
+  ],
+  "depth_y": 1156
+ },
+ "tree": {
+  "file": "env/cut/tree.png",
+  "bbox": [
+   176,
+   747,
+   563,
+   1173
+  ],
+  "depth_y": 1150
+ }
+}
