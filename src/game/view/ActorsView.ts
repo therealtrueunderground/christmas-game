@@ -6,6 +6,7 @@ import { FRAME, toyKey } from '../assets';
 import { TIMING } from '../../sim/king';
 import { EMERGE_TICKS } from '../../sim/mice';
 import { DEPTH, FONT, PLAYER_CSS, PLAYER_TINT, Pool, standing } from './layers';
+import { playerPose } from './pose';
 
 /** Characters are drawn a bit larger than the pack's 1:1 so the heroes read well next to the furniture. */
 const SCALE = 1.3;
@@ -61,24 +62,17 @@ export class ActorsView {
     const { body, shadow, item, label } = s;
     if (Math.abs(player.facing.x) > .2) s.facing = player.facing.x < 0 ? -1 : 1;
     const moving = Math.hypot(player.vx, player.vy) > .6;
-    const work = player.work;
+    const pose = playerPose(player, moving);
 
     body.setPosition(player.x, player.y).setFlipX(s.facing < 0).setDepth(standing(player.y)).setAngle(0);
-    if (player.stun) {
-      body.stop().setTexture('nutcracker-idle').setAngle(Math.sin(this.scene.time.now / 50) * 8);
-    } else if (work?.kind === 'assemble') {
-      body.stop().setTexture('nutcracker-actions', FRAME.nutcracker.hammer);
-      body.y -= Math.abs(Math.sin(this.scene.time.now / 70)) * 6;
-    } else if (work?.kind === 'pack') {
-      body.stop().setTexture('nutcracker-actions', FRAME.nutcracker.push);
-    } else if (player.throwTicks) {
-      body.stop().setTexture('nutcracker-actions', FRAME.nutcracker.throw);
-    } else if (player.charge) {
-      body.stop().setTexture('nutcracker-actions', moving ? FRAME.nutcracker.push : FRAME.nutcracker.windup);
-    } else if (moving) {
+    if (pose.kind === 'walk') {
       body.play('nutcracker-walk', true);
-    } else {
+    } else if (pose.kind === 'idle') {
       body.stop().setTexture('nutcracker-idle');
+      if (pose.wobble) body.setAngle(Math.sin(this.scene.time.now / 50) * 8);
+    } else {
+      body.stop().setTexture('nutcracker-actions', pose.frame);
+      if (pose.bob) body.y -= Math.abs(Math.sin(this.scene.time.now / 70)) * 6;
     }
     shadow.setPosition(player.x, player.y).setDepth(standing(player.y) - 1);
 
