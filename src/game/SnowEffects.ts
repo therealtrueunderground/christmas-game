@@ -17,16 +17,21 @@ export class SnowEffects {
 
   push(event: WorldEvent) {
     if (event.kind === 'grow') { this.squash = 1; return; }
+    if (event.kind === 'deliver') this.points(event.at, event.points, { x: 0, y: 86 });
     if (event.kind !== 'hit' && event.kind !== 'cool' && event.kind !== 'drift' && event.kind !== 'thaw' && event.kind !== 'miss' && event.kind !== 'pack-done' && event.kind !== 'slip') return;
     this.bursts.push({ event, age: 0 });
     if (event.kind === 'hit' || event.kind === 'cool') {
       const side = event.combo % 2 ? -1 : 1;
       const fan = 34 + 22 * Math.floor(event.combo / 2);
-      const label = this.scene.add.text(event.at.x, event.at.y, `+${event.points}`, {
-        fontFamily: 'system-ui, sans-serif', fontSize: 26, fontStyle: 'bold', color: '#fff0bc', stroke: '#202735', strokeThickness: 6,
-      }).setOrigin(.5).setDepth(FIELD.height + 5);
-      this.labels.push({ text: label, age: 0, origin: event.at, spread: { x: side * fan, y: 20 + Math.abs(event.heading.x) * 18 } });
+      this.points(event.at, event.points, { x: side * fan, y: 20 + Math.abs(event.heading.x) * 18 });
     }
+  }
+
+  private points(at: Point, value: number, spread: Point) {
+    const label = this.scene.add.text(at.x, at.y, `+${value}`, {
+      fontFamily: 'system-ui, sans-serif', fontSize: 26, fontStyle: 'bold', color: '#fff0bc', stroke: '#202735', strokeThickness: 6,
+    }).setOrigin(.5).setDepth(FIELD.height + 5);
+    this.labels.push({ text: label, age: 0, origin: at, spread });
   }
 
   draw(delta: number) {

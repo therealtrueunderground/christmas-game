@@ -31,6 +31,8 @@ export const WAVES = {
 
 export const BOSS_DEADLINE_MS = 300_000;
 const ACTIVE_START_MS = { 1: 0, 2: WAVES[1].durationMs, 3: WAVES[1].durationMs + WAVES[2].durationMs };
+// Leave time to finish orders and build traps before the King starts attacking the drive.
+export const BOSS_ARRIVAL_MS = ACTIVE_START_MS[3] + 67_500;
 // Repeated 60 Hz ticks can land microscopically short of a whole-millisecond deadline.
 const EPSILON = 1e-6;
 

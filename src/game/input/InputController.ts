@@ -12,6 +12,7 @@ export class InputController {
   private readonly action = element<HTMLButtonElement>('action');
   private readonly canvas: HTMLCanvasElement;
   private touchMode = navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches;
+  private playing = true;
 
   constructor(game: Phaser.Game, private readonly camera: Phaser.Cameras.Scene2D.Camera) {
     this.canvas = game.canvas;
@@ -25,7 +26,7 @@ export class InputController {
       target.addEventListener('pointerup', e => this.gestures.endAim(e.pointerId, this.client(e)), options);
     }
     const keyAim = (e: KeyboardEvent, down: boolean) => {
-      if (e.code !== 'Space' && e.code !== 'Enter') return;
+      if (!this.playing || e.code !== 'Space' && e.code !== 'Enter') return;
       e.preventDefault();
       const rect = aimButton.getBoundingClientRect();
       const there = this.gestures.aim ?? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
@@ -42,7 +43,7 @@ export class InputController {
       target.addEventListener('pointercancel', this.cancelPointer, options);
       target.addEventListener('lostpointercapture', this.cancelPointer, options);
     }
-    this.action.addEventListener('click', () => this.gestures.action(), options);
+    this.action.addEventListener('click', () => { if (this.playing) this.gestures.action(); }, options);
     window.addEventListener('keydown', this.keyDown, options);
     window.addEventListener('keyup', e => this.gestures.key(e.code, false), options);
     window.addEventListener('blur', () => this.gestures.reset(), options);
@@ -50,6 +51,20 @@ export class InputController {
   }
 
   get hasTouch() { return this.touchMode; }
+
+  setPlaying(playing: boolean) {
+    if (this.playing === playing) return;
+    this.playing = playing;
+    this.reset();
+    this.showTouch(playing);
+  }
+
+  showTouch(playing: boolean) { this.touch.hidden = !playing || !this.touchMode; }
+
+  reset() {
+    this.gestures.reset();
+    this.thumb.style.translate = '';
+  }
 
   read(): TickInput {
     const { x, y } = this.gestures.stickOffset;
@@ -85,13 +100,13 @@ export class InputController {
   }
 
   private keyDown = (e: KeyboardEvent) => {
-    if (e.altKey || e.ctrlKey || e.metaKey || !gameplayKeys.has(e.code)) return;
+    if (!this.playing || e.altKey || e.ctrlKey || e.metaKey || !gameplayKeys.has(e.code)) return;
     e.preventDefault();
     if (!e.repeat) this.gestures.key(e.code, true);
   };
 
   private aimDown = (e: PointerEvent) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || !this.playing) return;
     if (e.pointerType === 'touch') {
       this.touchMode = true;
       this.touch.hidden = false;
@@ -105,7 +120,7 @@ export class InputController {
   private aimMove = (e: PointerEvent) => this.gestures.moveAim(e.pointerId, this.client(e), e.pointerType !== 'touch');
 
   private stickDown = (e: PointerEvent) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || !this.playing) return;
     if (this.gestures.startStick(e.pointerId, this.client(e))) this.stick.setPointerCapture(e.pointerId);
   };
 

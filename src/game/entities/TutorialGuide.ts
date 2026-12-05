@@ -9,6 +9,8 @@ type Anchor = Readonly<Point & { height?: number; radius?: number }>;
 export type TutorialAnchors = Readonly<Partial<Record<TutorialTargetId, Anchor | null>> & { den?: Readonly<Point> }>;
 type Options = Readonly<{
   onSkip: (event: TutorialSkipEvent) => void;
+  isPaused?: () => boolean;
+  hudAnchor?: HTMLElement;
   localize?: (key: string) => string;
   mount?: HTMLElement;
   touch?: boolean;
@@ -118,7 +120,7 @@ export class TutorialGuide {
 
   private requestSkip() {
     const frame = this.frame;
-    if (!frame?.canSkip || this.queuedPhase === frame.state.phase) return false;
+    if (!frame?.canSkip || this.options.isPaused?.() || this.queuedPhase === frame.state.phase) return false;
     this.queuedPhase = frame.state.phase;
     this.options.onSkip({ kind: frame.state.phase === 'intro_king' ? 'skip_intro' : 'skip_tutorial' });
     return true;
@@ -175,9 +177,10 @@ export class TutorialGuide {
 
   private drawPanel(frame: TutorialFrame, touch: boolean) {
     const box = this.scene.game.canvas.getBoundingClientRect();
-    const bounds = `${box.left},${box.top},${box.width}`;
+    const top = Math.max(box.top + 7, (this.options.hudAnchor?.getBoundingClientRect().bottom ?? 0) + 6);
+    const bounds = `${box.left},${top},${box.width}`;
     if (bounds !== this.boundsKey) {
-      Object.assign(this.panel.style, { left: `${box.left + 4}px`, top: `${box.top + 7}px`, width: `${Math.max(0, box.width - 8)}px` });
+      Object.assign(this.panel.style, { left: `${box.left + 4}px`, top: `${top}px`, width: `${Math.max(0, box.width - 8)}px` });
       this.boundsKey = bounds;
     }
     const label = this.text(frame.i18nKey ?? 'tutorial.intro');

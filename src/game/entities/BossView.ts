@@ -20,7 +20,7 @@ const frames: Record<BossPhase, string> = {
   scepter_strike: 'scepter-windup', telegraph_charge: 'dash', charging: 'dash', stunned: 'stun', defeated: 'stun',
 };
 
-type ViewOptions = Readonly<{ name: string; reducedMotion?: boolean; hudTop?: number }>;
+type ViewOptions = Readonly<{ name: string; reducedMotion?: boolean; hudTop?: number | (() => number) }>;
 type Chunk = { from: number; to: number; age: number };
 
 function bossTexture(textures: Phaser.Textures.TextureManager) {
@@ -63,7 +63,7 @@ export class BossView {
   private readonly texture: string;
   private readonly crownless: string | null;
   private readonly reduced: boolean;
-  private readonly hudTop: number;
+  private readonly hudTop: number | (() => number);
   private destroyed = false;
   private active = false;
   private age = 0;
@@ -245,12 +245,13 @@ export class BossView {
     const font = Math.max(22, Math.ceil(12 * viewport / (this.scene.scale.displaySize.width || viewport)));
     if (this.label.style.fontSize !== `${font}px`) this.label.setFontSize(font);
     const labelScale = Math.min(1, (width - 18) / (this.label.width || 1));
-    const x = (viewport - width) / 2, y = this.hudTop + Math.ceil(font * labelScale) + 12;
+    const top = typeof this.hudTop === 'function' ? this.hudTop() : this.hudTop;
+    const x = (viewport - width) / 2, y = top + Math.ceil(font * labelScale) + 12;
     const fade = clamp(1 - (this.deathAge - 720) / 280, 0, 1);
-    const plateHeight = y - this.hudTop + 24;
-    this.label.setPosition(viewport / 2, this.hudTop + 3).setScale(labelScale).setAlpha(fade);
-    g.setAlpha(fade).fillStyle(INK, .95).fillRoundedRect(x - 15, this.hudTop - 4, width + 30, plateHeight, 6)
-      .lineStyle(1.4, BRASS, .8).strokeRoundedRect(x - 15, this.hudTop - 4, width + 30, plateHeight, 6)
+    const plateHeight = y - top + 24;
+    this.label.setPosition(viewport / 2, top + 3).setScale(labelScale).setAlpha(fade);
+    g.setAlpha(fade).fillStyle(INK, .95).fillRoundedRect(x - 15, top - 4, width + 30, plateHeight, 6)
+      .lineStyle(1.4, BRASS, .8).strokeRoundedRect(x - 15, top - 4, width + 30, plateHeight, 6)
       .fillStyle(0x141923).fillRect(x - 2, y - 2, width + 4, 16)
       .fillStyle(0x422c39).fillRect(x, y, width, 12);
     const low = hp > 0 && hp <= 1 / 3;
