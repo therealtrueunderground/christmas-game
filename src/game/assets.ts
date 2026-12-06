@@ -11,6 +11,7 @@ const IMAGES = {
   'view-night': 'env/view_night.png',
   'view-dawn': 'env/view_dawn.png',
   garland: 'env/garland_front.png',
+  'window-snow': 'env/window_snow_front.png',
   'drive-running': 'props/drive_normal.png',
   'drive-hot': 'props/drive_hot.png',
   'drive-cooled': 'props/drive_frozen.png',
@@ -48,8 +49,9 @@ const IMAGES = {
   gift: 'toys/gift_box.png',
 } as const;
 
-/** Sprite sheets: one row of square frames. */
+/** Sprite sheets: one row of frames, square unless a frame height is given. */
 const SHEETS = {
+  'window-sash': ['env/window_sash.png', 120, 324],
   'nutcracker-walk': ['chars/nutcracker_walk.png', 160],
   'nutcracker-actions': ['chars/nutcracker_actions.png', 160],
   'nutcracker-push': ['chars/nutcracker_push.png', 160],
@@ -86,7 +88,10 @@ export const assetUrl = (path: string) => `assets/${path}`;
 
 export function loadAssets(scene: Phaser.Scene) {
   for (const [key, path] of Object.entries(IMAGES)) scene.load.image(key, assetUrl(path));
-  for (const [key, [path, size]] of Object.entries(SHEETS)) scene.load.spritesheet(key, assetUrl(path), { frameWidth: size, frameHeight: size });
+  for (const [key, sheet] of Object.entries(SHEETS)) {
+    const [path, width, height = width]: readonly [string, number, number?] = sheet;
+    scene.load.spritesheet(key, assetUrl(path), { frameWidth: width, frameHeight: height });
+  }
   for (const cut of CUTOUTS) scene.load.image(fullCutoutKey(cut.id), assetUrl(`env/cut/${cut.id}.png`));
 }
 
@@ -112,6 +117,8 @@ export function createAnimations(scene: Phaser.Scene) {
   const anims = scene.anims;
   const make = (key: string, sheet: ImageKey, frames: number[], frameRate: number) =>
     anims.exists(key) || anims.create({ key, frames: anims.generateFrameNumbers(sheet, { frames }), frameRate, repeat: -1 });
+  make('window-sash', 'window-sash', [0, 1, 2, 3, 2, 1], 4);
+  make('window-sash-gale', 'window-sash', [0, 1, 2, 3, 2, 1], 9);
   make('nutcracker-walk', 'nutcracker-walk', [0, 1, 2, 3], 10);
   make('nutcracker-blue-walk', 'nutcracker-blue-walk', [0, 1, 2, 3], 10);
   make('nutcracker-push', 'nutcracker-push', [0, 1, 2, 3], 8);

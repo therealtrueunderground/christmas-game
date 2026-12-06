@@ -89,6 +89,9 @@ export const COLD_SPOTS: readonly Circle[] = [{ x: 919, y: 560, radius: 330 }];
 /** Where things are seen through the glass (ours, measured on hall_bg.png). */
 export const CLIENT_SPOT: Point = { x: 1724, y: 372 };
 export const OPEN_WINDOW: Point = { x: 958, y: 300 };
+/** The open sash of that window and the snow on its sill, drawn over the hall (the artist's env/window.json). */
+export const WINDOW_SASH: Point = { x: 880, y: 80 };
+export const WINDOW_SNOW: Point = { x: 850, y: 340 };
 
 export function onSnowPile(p: Point) {
   const dx = (p.x - SNOW_PILE.x) / SNOW_PILE.rx, dy = (p.y - SNOW_PILE.y) / SNOW_PILE.ry;
