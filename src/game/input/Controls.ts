@@ -3,22 +3,27 @@ import type Phaser from 'phaser';
 import type { Point } from '../../sim/geometry';
 import type { PlayerInput } from '../../sim/types';
 import { element } from '../dom';
-import { KeyState, layoutsFor, type KeyLayout } from './keyboard';
+import { KeyState, type KeyLayout } from './keyboard';
 import { TouchPad } from './TouchPad';
 import { touchFirst } from '../device';
 
 export class Controls {
-  private readonly layouts: KeyLayout[];
+  private readonly codes = new Set<string>();
   private readonly keys: KeyState;
   private readonly touch: TouchPad | null;
   private mouseHeld = false;
+  private lastThrowHeld: boolean[] = [];
+  private resumeThrowHeld: boolean[] = [];
   /** The first player aims with the cursor only after using the mouse to throw. */
   private mouseAim = false;
 
-  constructor(private readonly scene: Phaser.Scene, players: 1 | 2) {
-    this.layouts = layoutsFor(players);
-    const codes = new Set(this.layouts.flatMap(l => [...l.up, ...l.down, ...l.left, ...l.right, ...l.action, ...l.snow]));
-    this.keys = new KeyState(codes);
+  constructor(private readonly scene: Phaser.Scene, private layouts: KeyLayout[]) {
+    this.keys = new KeyState(this.codes, code => {
+      this.layouts.forEach((layout, index) => {
+        if (layout.snow.includes(code)) this.resumeThrowHeld[index] = false;
+      });
+    });
+    this.setLayouts(layouts);
 
     const input = scene.input;
     input.mouse?.disableContextMenu();
@@ -27,12 +32,27 @@ export class Controls {
       this.mouseHeld = true;
       this.mouseAim = true;
     });
-    input.on('pointerup', (pointer: Phaser.Input.Pointer) => { if (!pointer.wasTouch) this.mouseHeld = false; });
-    this.touch = touchFirst ? new TouchPad(element('touch')) : null;
+    const releaseMouse = (pointer: Phaser.Input.Pointer) => {
+      if (pointer.wasTouch) return;
+      this.mouseHeld = false;
+      this.resumeThrowHeld[0] = false;
+    };
+    input.on('pointerup', releaseMouse);
+    input.on('pointerupoutside', releaseMouse);
+    this.touch = touchFirst ? new TouchPad(element('touch'), () => { this.resumeThrowHeld[0] = false; }) : null;
+  }
+
+  setLayouts(layouts: KeyLayout[]) {
+    this.layouts = layouts;
+    this.codes.clear();
+    for (const layout of layouts) {
+      for (const code of Object.values(layout).flat()) this.codes.add(code);
+    }
+    this.keys.clear();
   }
 
   read(): PlayerInput[] {
-    return this.layouts.map((layout, index) => {
+    const inputs = this.layouts.map((layout, index) => {
       const axis = (minus: string[], plus: string[]) => Number(this.keys.isDown(plus)) - Number(this.keys.isDown(minus));
       let move: Point = { x: axis(layout.left, layout.right), y: axis(layout.up, layout.down) };
       let action = this.keys.take(layout.action);
@@ -49,8 +69,10 @@ export class Controls {
           throwHeld ||= pad.snow;
         }
       }
-      return { move, action, throwHeld, aim };
+      return { move, action, throwHeld: throwHeld || (this.resumeThrowHeld[index] ?? false), aim };
     });
+    this.lastThrowHeld = inputs.map(input => input.throwHeld);
+    return inputs;
   }
 
   pointerInWorld(): Point {
@@ -61,6 +83,8 @@ export class Controls {
 
   /** Forget held keys, e.g. after the pause menu, so nobody keeps walking. */
   reset() {
+    // Keep the hold the simulation last saw, even if blur cleared the physical keys.
+    this.resumeThrowHeld = [...this.lastThrowHeld];
     this.keys.clear();
     this.mouseHeld = false;
     this.touch?.reset();

@@ -1,9 +1,10 @@
 // Player preferences, kept between visits.
 import { LANGUAGES, type Language } from '../i18n';
+import { parseBindings, type Bindings } from './input/bindings';
 
 const KEY = 'nutcracker.settings.v1';
 
-export type Settings = { music: number; effects: number; hints: boolean; language: Language };
+export type Settings = { music: number; effects: number; hints: boolean; language: Language; bindings?: Bindings };
 
 const DEFAULTS: Omit<Settings, 'language'> = { music: .6, effects: .8, hints: true };
 
@@ -25,6 +26,7 @@ export function readSettings(): Settings {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>;
     return {
+      bindings: parseBindings(raw.bindings),
       music: volume(raw.music, DEFAULTS.music),
       effects: volume(raw.effects, DEFAULTS.effects),
       hints: typeof raw.hints === 'boolean' ? raw.hints : DEFAULTS.hints,

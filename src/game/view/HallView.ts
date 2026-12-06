@@ -1,19 +1,33 @@
 // The workshop itself: the painted hall, what is seen through its windows, the drive and the toys on the line.
 import Phaser from 'phaser';
-import { CLIENT_SPOT, CUTOUTS, DRIVE, DRIVE_FOOT, LEVER, OPEN_WINDOW, STATIONS, WORLD } from '../../config/hall';
+import { CLIENT_SPOT, CUTOUTS, DRIVE, DRIVE_FOOT, LEVER, OPEN_WINDOW, STATIONS, WORLD, type CutoutId } from '../../config/hall';
 import type { Weather } from '../../config/modes';
-import { beltPoint, mood } from '../../sim/factory';
+import { beltPoint, mood, PACK_BEATS } from '../../sim/factory';
 import type { ClientId, Loot, Order, World } from '../../sim/types';
 import { COOLED_TICKS } from '../../sim/world';
 import { angryClientKey, clientKey, cutoutKey, FRAME, toyKey } from '../assets';
 import { DEPTH, Pool, standing } from './layers';
+import { packHop } from './packHop';
 
-/** Where a toy sits on the packing table and on the workbench (measured on the picture). */
-const ON_TABLE = { x: 1440, y: 560 };
+/**
+ * Where a toy sits on the packing table and on the workbench (measured on the picture). The table
+ * spot is on the left of the top so the Nutcracker wrapping it does not stand in front of it.
+ */
+const ON_TABLE = { x: 1400, y: 560 };
 const ON_BENCH = { x: 445, y: 540 };
+
+/** A toy lying on a piece of furniture is drawn just over that piece's cut-out, which would hide it otherwise. */
+function onTopOf(id: CutoutId) {
+  const cut = CUTOUTS.find(c => c.id === id);
+  if (!cut) throw new Error(`No cut-out called ${id}`);
+  return standing(cut.base) + 1;
+}
+const ON_TABLE_DEPTH = onTopOf('pack_table');
+const ON_BENCH_DEPTH = onTopOf('workbench');
 
 /** A toy lying on the floor is drawn larger and bobs a little so it reads as "pick me up". */
 const ON_FLOOR_SCALE = .85;
+const ON_TABLE_SCALE = .55;
 const bob = (now: number) => Math.sin(now / 150) * 4;
 
 const VIEW_FOR: Record<Weather, string> = { dusk: 'view-dusk', night: 'view-night', blizzard: 'view-night' };
@@ -28,6 +42,7 @@ export class HallView {
   private readonly toys: Pool<Order, Phaser.GameObjects.Image>;
   private readonly loot: Pool<Loot, Phaser.GameObjects.Image>;
   private happy: { client: ClientId; until: number } | null = null;
+  private readonly hops = new Map<number, ReturnType<typeof packHop>>();
 
   constructor(private readonly scene: Phaser.Scene, world: World) {
     const weather = world.stage.weather;
@@ -57,7 +72,7 @@ export class HallView {
 
     this.toys = new Pool(
       order => scene.add.image(0, 0, toyKey(order.toy)).setOrigin(.5, .85),
-      (image, order) => this.placeToy(image, order),
+      (image, order) => this.placeToy(image, order, this.hops.get(order.id)),
     );
     // Toys the mice drop when the King falls, waiting on the floor to be picked up.
     this.loot = new Pool(
@@ -101,7 +116,7 @@ export class HallView {
     }
   }
 
-  private placeToy(image: Phaser.GameObjects.Image, order: Order) {
+  private placeToy(image: Phaser.GameObjects.Image, order: Order, hop?: ReturnType<typeof packHop>) {
     const visible = order.stage === 'belt' || order.stage === 'bench' || order.stage === 'table' || order.stage === 'packing' || order.stage === 'floor';
     image.setVisible(visible);
     if (!visible) return;
@@ -110,9 +125,15 @@ export class HallView {
       : order.stage === 'floor' && order.at ? order.at
       : ON_TABLE;
     image.setTexture(order.stage === 'bench' ? 'parts' : toyKey(order.toy));
-    image.setPosition(spot.x, spot.y + (order.stage === 'floor' ? bob(this.scene.time.now) : 0));
-    image.setScale(order.stage === 'belt' ? .6 : order.stage === 'floor' ? ON_FLOOR_SCALE : .55);
-    image.setDepth(order.stage === 'belt' ? DEPTH.floorDecal + 5 : standing(spot.y) + 40);
+    const offsetY = order.stage === 'floor' ? bob(this.scene.time.now) : -(hop?.lift ?? 0);
+    image.setPosition(spot.x, spot.y + offsetY);
+    const scale = order.stage === 'belt' ? .6 : order.stage === 'floor' ? ON_FLOOR_SCALE : ON_TABLE_SCALE;
+    const squash = hop?.squash ?? 0;
+    image.setScale(scale * (1 + squash), scale * (1 - squash));
+    image.setDepth(order.stage === 'belt' ? DEPTH.floorDecal + 5
+      : order.stage === 'floor' ? standing(spot.y) + 40
+      : order.stage === 'bench' ? ON_BENCH_DEPTH
+      : ON_TABLE_DEPTH);
   }
 
   /** Shows the client who just got a gift, smiling, for a moment. */
@@ -124,8 +145,29 @@ export class HallView {
     this.outside.setTexture(key);
   }
 
+  /**
+   * The gift being wrapped hops on each beat the player has to hit (packHop), timed by simulation
+   * ticks so it stays in step through pause and hit-stop.
+   */
+  private measureHops(world: World) {
+    this.hops.clear();
+    for (const player of world.players) {
+      const work = player.work;
+      if (work?.kind !== 'pack') continue;
+      const beat = PACK_BEATS[work.beats];
+      if (beat === undefined) continue;
+      const elapsed = world.tick - work.start;
+      let hop = packHop(beat - elapsed);
+      // A press on the beat moves on to the next beat at once; let the hop that was just hit land.
+      const previous = PACK_BEATS[work.beats - 1];
+      if (work.beats > 1 && previous !== undefined && !hop.lift && !hop.squash) hop = packHop(previous - elapsed);
+      this.hops.set(work.orderId, hop);
+    }
+  }
+
   sync(world: World) {
     const now = this.scene.time.now;
+    this.measureHops(world);
     this.toys.sync(world.orders);
     this.loot.sync(world.loot);
 

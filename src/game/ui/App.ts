@@ -9,6 +9,8 @@ import { LANGUAGES, languageName, setLanguage, t, type StringKey } from '../../i
 import { assetUrl } from '../assets';
 import { GameAudio } from '../audio';
 import { element } from '../dom';
+import { ACTIONS, DEFAULT_BINDINGS, rebind, type BindingAction, type BindingPlayer, type Bindings } from '../input/bindings';
+import { keyName } from '../input/keyboard';
 import { bindMenuKeys } from '../input/menuKeys';
 import { levelUnlocked, readRecords, saveEndless, saveLevel } from '../records';
 import type { Play, PlayHost } from '../scenes/Play';
@@ -18,7 +20,15 @@ import { android, keepScreenOn, minimizeApp } from '../android';
 import { menuBack } from '../input/menuBack';
 import { touchFirst } from '../device';
 
-type ScreenId = 'loading' | 'menu' | 'setup' | 'settings' | 'help' | 'credits' | 'records' | 'pause' | 'upgrade' | 'result';
+type ScreenId = 'loading' | 'menu' | 'setup' | 'settings' | 'controls' | 'help' | 'credits' | 'records' | 'pause' | 'upgrade' | 'result';
+
+const playerLabel = (player: BindingPlayer) => t(player === 0 ? 'help.player1' : 'help.player2');
+
+const keycap = (code: string) => {
+  const key = document.createElement('kbd');
+  key.textContent = keyName(code);
+  return key;
+};
 
 const UPGRADE_ICONS: Record<UpgradeId, string> = {
   'fast-snow': 'fx/snowball.png',
@@ -39,6 +49,7 @@ export class App {
   readonly hud = new Hud();
   readonly audio = new GameAudio();
   private settings: Settings = readSettings();
+  private waiting: { player: BindingPlayer; action: BindingAction } | null = null;
   private stack: ScreenId[] = [];
   private choice: { mode: 'campaign' | 'endless'; level: LevelId; difficulty: Difficulty; players: 1 | 2 } =
     { mode: 'campaign', level: 'first-shift', difficulty: 'normal', players: 1 };
@@ -62,6 +73,7 @@ export class App {
       finish: world => this.showResult(world),
     };
     this.bindButtons();
+    window.addEventListener('keydown', event => this.captureBinding(event), { capture: true });
     bindMenuKeys({
       screen: () => this.top(),
       escape: () => this.escape(),
@@ -77,7 +89,10 @@ export class App {
       if (touchFirst && event.matches && this.playing()) this.pause();
     });
     // Phones: one Nutcracker, and the help shows the on-screen controls instead of keys.
-    if (touchFirst) element('players').closest('.field')?.setAttribute('hidden', '');
+    if (touchFirst) {
+      element('players').closest('.field')?.setAttribute('hidden', '');
+      element('set-controls').hidden = true;
+    }
     if (android) {
       window.addEventListener('workshop-back', () => this.handleAndroidBack());
       window.addEventListener('workshop-app-state', event => {
@@ -124,6 +139,8 @@ export class App {
   private show(id: ScreenId) {
     if (id === 'setup') this.drawSetup();
     if (id === 'settings') this.drawSettings();
+    if (id === 'controls') this.drawBindings();
+    if (id === 'help') this.drawHelpBindings();
     if (id === 'records') this.drawRecords();
     const screen = element(id);
     screen.hidden = false;
@@ -132,6 +149,7 @@ export class App {
   }
 
   private back() {
+    this.waiting = null;
     const closing = this.stack.pop();
     if (closing) element(closing).hidden = true;
     const id = this.stack[this.stack.length - 1];
@@ -139,6 +157,7 @@ export class App {
   }
 
   private closeAll() {
+    this.waiting = null;
     this.clearBackHint();
     for (const id of this.stack) element(id).hidden = true;
     this.stack = [];
@@ -201,6 +220,11 @@ export class App {
     element<HTMLInputElement>('set-music').addEventListener('input', event => this.changeSettings({ music: Number((event.target as HTMLInputElement).value) / 100 }));
     element<HTMLInputElement>('set-effects').addEventListener('input', event => this.changeSettings({ effects: Number((event.target as HTMLInputElement).value) / 100 }));
     element('set-hints').addEventListener('click', () => this.changeSettings({ hints: !this.settings.hints }));
+    element('bindings-reset').addEventListener('click', () => {
+      this.waiting = null;
+      this.applyBindings(DEFAULT_BINDINGS);
+      this.drawBindings();
+    });
     element('set-fullscreen').addEventListener('click', () => {
       const request = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
       void request.catch(() => {}).finally(() => this.drawSettings());
@@ -289,6 +313,87 @@ export class App {
     this.drawSettings();
   }
 
+  private get bindings() {
+    return this.settings.bindings ?? DEFAULT_BINDINGS;
+  }
+
+  private drawBindings(note = '') {
+    const focused = document.activeElement?.id;
+    element('binding-columns').replaceChildren(...([0, 1] as const).map(player => {
+      const column = document.createElement('div');
+      const title = document.createElement('h3');
+      title.textContent = playerLabel(player);
+      column.append(title);
+      for (const action of ACTIONS) {
+        const row = document.createElement('div');
+        row.className = 'field';
+        const label = document.createElement('span');
+        label.id = `binding-label-${player}-${action}`;
+        label.textContent = t(`controls.${action}`);
+        const button = document.createElement('button');
+        button.className = 'button binding-key';
+        button.type = 'button';
+        button.id = `binding-${player}-${action}`;
+        button.setAttribute('aria-labelledby', `${label.id} ${button.id}`);
+        const primary = this.bindings[player][action][0];
+        button.append(primary ? keycap(primary) : t('controls.unbound'));
+        button.onclick = () => {
+          this.drawBindings();
+          const active = element<HTMLButtonElement>(button.id);
+          this.waiting = { player, action };
+          active.textContent = t('controls.press');
+          active.focus({ preventScroll: true });
+        };
+        row.append(label, button);
+        column.append(row);
+      }
+      return column;
+    }));
+    element('binding-note').textContent = note;
+    if (focused) document.getElementById(focused)?.focus({ preventScroll: true });
+  }
+
+  private captureBinding(event: KeyboardEvent) {
+    const waiting = this.waiting;
+    if (!waiting) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (event.repeat || event.isComposing) return;
+    this.waiting = null;
+    if (event.code === 'Escape') {
+      this.drawBindings();
+      return;
+    }
+
+    const result = rebind(this.bindings, waiting.player, waiting.action, event.code);
+    if (result.reason || event.altKey || event.ctrlKey || event.metaKey) {
+      this.drawBindings(t('controls.reserved'));
+      return;
+    }
+    this.applyBindings(result.bindings);
+    const taken = result.taken;
+    this.drawBindings(taken ? t('controls.taken', {
+      key: keyName(event.code), player: playerLabel(taken.player), action: t(`controls.${taken.action}`),
+    }) : '');
+  }
+
+  private applyBindings(bindings: Bindings) {
+    this.changeSettings({ bindings });
+    this.playScene()?.setBindings(bindings);
+  }
+
+  private drawHelpBindings() {
+    element('help-bindings').replaceChildren(...ACTIONS.map(action => {
+      const row = document.createElement('tr');
+      row.insertCell().textContent = t(action === 'action' ? 'help.action' : action === 'snow' ? 'help.throw' : `controls.${action}`);
+      for (const layout of this.bindings) {
+        const codes = layout[action];
+        row.insertCell().append(...(codes.length ? codes.map(keycap) : [t('controls.unbound')]));
+      }
+      return row;
+    }));
+  }
+
   // ---- Records --------------------------------------------------------------------
 
   private drawRecords() {
@@ -321,7 +426,7 @@ export class App {
     this.hud.setPaused(false);
     this.audio.setPaused(false);
     this.game.scene.stop('play');
-    this.game.scene.start('play', { options: this.current, host: this.host });
+    this.game.scene.start('play', { options: this.current, host: this.host, bindings: this.bindings });
     keepScreenOn(true);
   }
 
