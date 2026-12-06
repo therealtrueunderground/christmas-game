@@ -1,5 +1,5 @@
 // "What should I do now?" for each Nutcracker. Drives the hint line and the bouncing arrow.
-import { DRIVE, SNOW_PILE, STATIONS, onSnowPile } from '../config/hall';
+import { DRIVE, MUSIC_BOX, SNOW_PILE, STATIONS, onSnowPile } from '../config/hall';
 import { availableAction, orderById, type ActionKind } from '../sim/factory';
 import { distance, type Point } from '../sim/geometry';
 import { kingActive } from '../sim/king';
@@ -20,6 +20,10 @@ const ACTION_TEXT: Record<ActionKind, StringKey> = {
   deliver: 'goal.deliver',
   'pick-toy': 'goal.pick-toy',
 };
+
+/** A player can wind the music box when standing by it with nothing else to do there. */
+export const atMusicBox = (world: World, player: Player) =>
+  world.phase === 'play' && !player.work && distance(player, MUSIC_BOX.use) < MUSIC_BOX.reach && !availableAction(world, player);
 
 export function nextGoal(world: World, player: Player): Goal | null {
   if (player.stun || world.phase === 'ready' || world.phase === 'finale') return null;
@@ -45,6 +49,7 @@ export function nextGoal(world: World, player: Player): Goal | null {
   if (player.work?.kind === 'assemble') return { text: 'goal.assembling', at: null, key: null };
   const action = availableAction(world, player);
   if (action) return { text: ACTION_TEXT[action.kind], at: action.at, key: action.kind === 'belt-busy' ? null : 'action' };
+  if (atMusicBox(world, player)) return { text: 'goal.music-box', at: null, key: 'action' };
 
   const held = orderById(world, player.carry);
   if (held) {

@@ -238,5 +238,6 @@ export const en: Strings = {
   'goal.king-trap': 'Throw a ball at the King\'s feet — the drift will trip him',
   'goal.king-big': 'The King is down! Hit him with a big ball',
   'goal.loot': 'Gifts: {n}/{total}',
+  'goal.music-box': 'Music box: next tune',
   'goal.hands-full': 'Put down what you are carrying first',
 };

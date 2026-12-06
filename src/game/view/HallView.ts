@@ -1,6 +1,6 @@
 // The workshop itself: the painted hall, what is seen through its windows, the drive and the toys on the line.
 import Phaser from 'phaser';
-import { BELT_TILES, CLIENT_SPOT, CUTOUTS, DRIVE, DRIVE_FOOT, LEVER, OPEN_WINDOW, STATIONS, WINDOW_SASH, WINDOW_SNOW, WORLD, type CutoutId } from '../../config/hall';
+import { BELT_TILES, MUSIC_BOX, CLIENT_SPOT, CUTOUTS, DRIVE, DRIVE_FOOT, LEVER, OPEN_WINDOW, STATIONS, WINDOW_SASH, WINDOW_SNOW, WORLD, type CutoutId } from '../../config/hall';
 import type { Weather } from '../../config/modes';
 import { beltPoint, mood, PACK_BEATS, packLocked } from '../../sim/factory';
 import type { ClientId, Loot, Order, World } from '../../sim/types';
@@ -61,6 +61,7 @@ export class HallView {
   private readonly lastHits = new Map<number, { beats: number; tick: number }>();
   private readonly belts: { tile: Phaser.GameObjects.TileSprite; flow: { x: number; y: number } }[];
   private readonly hammer: Phaser.GameObjects.Sprite;
+  private readonly musicBox: Phaser.GameObjects.Sprite;
   private readonly spark: Phaser.GameObjects.Sprite;
   private readonly rhythm: Phaser.GameObjects.Graphics;
 
@@ -98,6 +99,7 @@ export class HallView {
       order => scene.add.image(0, 0, toyKey(order.toy)).setOrigin(.5, .85),
       (image, order) => this.placeToy(image, order, this.packing.get(order.id)),
     );
+    this.musicBox = scene.add.sprite(MUSIC_BOX.x, MUSIC_BOX.y, 'music-box').setOrigin(.5, 1).setDepth(standing(MUSIC_BOX.y));
     // The belt surface runs with the toys and stops with them when the drive overheats.
     this.belts = BELT_TILES.map(belt => ({
       tile: scene.add.tileSprite(belt.x, belt.y, belt.width, belt.height, belt.key).setOrigin(0).setDepth(DEPTH.floorDecal),
@@ -283,6 +285,12 @@ export class HallView {
     const pulling = world.king.phase === 'lever';
     this.lever.setFlipX(pulling || drive.mode === 'hot');
     this.fog?.setTilePosition(now * .03, now * .005);
+  }
+
+  /** The figures on the music box turn while one of its tunes plays. */
+  spinMusicBox(on: boolean) {
+    if (on && !this.musicBox.anims.isPlaying) this.musicBox.play('music-box');
+    if (!on && this.musicBox.anims.isPlaying) this.musicBox.stop();
   }
 
   private syncStations(world: World) {

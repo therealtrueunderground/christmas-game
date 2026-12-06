@@ -67,6 +67,7 @@ const SHEETS = {
   'ballerina-emotions': ['chars/ballerina_emotions.png', 160],
   'ayaz-sleigh': ['chars/ayaz_sleigh.png', 384, 156],
   hammer: ['fx/hammer.png', 72],
+  'music-box': ['props/musicbox_spin.png', 192, 240],
   'hammer-spark': ['fx/hammer_spark.png', 30],
   'gift-build': ['fx/gift_build.png', 72],
   'ayaz-sleigh-far': ['chars/ayaz_sleigh_far.png', 192, 81],
@@ -144,6 +145,7 @@ export function createAnimations(scene: Phaser.Scene) {
   make('ballerina-joy', 'ballerina-emotions', [0, 1], 4);
   make('ayaz-sleigh', 'ayaz-sleigh', [0, 1, 2, 3], 8);
   make('hammer', 'hammer', [0, 1, 2, 3], 10);
+  make('music-box', 'music-box', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], 8);
   if (!anims.exists('hammer-spark')) anims.create({ key: 'hammer-spark', frames: anims.generateFrameNumbers('hammer-spark', { frames: [0, 1, 2] }), frameRate: 16, hideOnComplete: true });
   make('ayaz-sleigh-far', 'ayaz-sleigh-far', [0, 1, 2, 3], 8);
   make('nutcracker-push', 'nutcracker-push', [0, 1, 2, 3], 8);
