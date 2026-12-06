@@ -209,8 +209,10 @@ export const en: Strings = {
   'banner.go': 'The shift has begun!',
   'banner.time-up': 'Time!',
   'banner.wave': 'Wave {wave}',
-  'banner.finale': 'Ayaz Ata has come for the gifts!',
+  'banner.finale': 'Ayaz Ata is here! Gather the gifts for him!',
   'banner.new-year': 'Happy New Year!',
+  'finale.thanks': 'Thank you for the gifts!',
+  'finale.signature': '— Ayaz Ata',
   'finale.skip': 'Skip',
 
   'goal.take-parts': 'Take parts from the crate',
@@ -235,6 +237,6 @@ export const en: Strings = {
   'goal.throw-thief': 'Throw the ball at the mouse',
   'goal.king-trap': 'Throw a ball at the King\'s feet — the drift will trip him',
   'goal.king-big': 'The King is down! Hit him with a big ball',
-  'goal.loot': 'Collect the toys the mice stole',
+  'goal.loot': 'Gifts: {n}/{total}',
   'goal.hands-full': 'Put down what you are carrying first',
 };

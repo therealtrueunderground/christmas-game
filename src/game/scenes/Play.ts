@@ -95,7 +95,7 @@ export class Play extends Phaser.Scene {
 
   /** Esc during play: skips the ending, otherwise opens the pause menu. */
   escape() {
-    if (this.finale) return this.finale.skip();
+    if (this.finale?.playing) return this.finale.skip();
     const phase = this.world.phase;
     if (phase === 'ready' || phase === 'play' || phase === 'loot') this.host.pause();
   }
@@ -108,12 +108,15 @@ export class Play extends Phaser.Scene {
   private step() {
     const world = this.world;
     const inputs = this.controls.read();
-    if (this.finale && inputs.some(input => input.action)) this.finale.skip();
+    if (this.finale?.playing && inputs.some(input => input.action)) this.finale.skip();
     const before = { stage: world.stage, phase: world.phase };
     const events = stepWorld(world, inputs);
     this.effects.play(events, world);
     if (events.length) this.host.observe(events, world);
     if (world.stage !== before.stage || world.phase !== before.phase) this.host.hud.setStageLabel(this.host.stageLabel(world));
+    // The King is down: Ayaz Ata comes to the window while the players gather the stolen gifts for him.
+    if (world.phase === 'loot') this.finale ??= new Finale(this, this.hall, this.actors, this.host.hud, this.host.audio, () => finishFinale(world));
+    for (const event of events) if (event.kind === 'loot-pick') this.finale?.collect(world.players[event.player] ?? event.at);
 
     switch (world.phase) {
       case 'upgrade':
@@ -125,7 +128,8 @@ export class Play extends Phaser.Scene {
         });
         break;
       case 'finale':
-        this.finale ??= new Finale(this, this.hall, this.host.hud, this.host.audio, () => finishFinale(world));
+        this.finale ??= new Finale(this, this.hall, this.actors, this.host.hud, this.host.audio, () => finishFinale(world));
+        this.finale.play();
         break;
       case 'won': case 'lost':
         if (this.reported) break;
@@ -143,8 +147,9 @@ export class Play extends Phaser.Scene {
     this.hall.sync(world);
     this.snow.sync(world, id => (id === this.controls.mouseAimer ? this.controls.pointerInWorld() : null));
     this.actors.sync(world);
-    this.markers.sync(this.goals, hints && !this.finale);
-    this.host.hud.update(world, this.goals, hints && !this.finale);
+    const cutscene = Boolean(this.finale?.playing);
+    this.markers.sync(this.goals, hints && !cutscene);
+    this.host.hud.update(world, this.goals, hints && !cutscene);
     this.followPlayers(delta);
   }
 
@@ -158,8 +163,9 @@ export class Play extends Phaser.Scene {
     const travelX = WORLD.width - camera.width, travelY = WORLD.height - camera.height;
     const middleX = players.reduce((sum, p) => sum + p.x, 0) / players.length;
     const middleY = players.reduce((sum, p) => sum + p.y, 0) / players.length;
-    const targetX = this.finale ? travelX / 2 : Phaser.Math.Clamp(middleX - camera.width / 2, 0, travelX);
-    const targetY = this.finale ? 0 : Phaser.Math.Clamp(middleY - camera.height / 2 - 40, 0, travelY);
+    const cutscene = Boolean(this.finale?.playing);
+    const targetX = cutscene ? travelX / 2 : Phaser.Math.Clamp(middleX - camera.width / 2, 0, travelX);
+    const targetY = cutscene ? 0 : Phaser.Math.Clamp(middleY - camera.height / 2 - 40, 0, travelY);
     const ease = Math.min(1, delta / 250);
     camera.setScroll(camera.scrollX + (targetX - camera.scrollX) * ease, camera.scrollY + (targetY - camera.scrollY) * ease);
   }

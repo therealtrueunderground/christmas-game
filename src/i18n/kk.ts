@@ -209,8 +209,10 @@ export const kk: Strings = {
   'banner.go': 'Ауысым басталды!',
   'banner.time-up': 'Уақыт бітті!',
   'banner.wave': '{wave}-толқын',
-  'banner.finale': 'Аяз Ата сыйлықтарға келді!',
+  'banner.finale': 'Аяз Ата келді! Оған сыйлықтарды жинап үлгер!',
   'banner.new-year': 'Жаңа жылың құтты болсын!',
+  'finale.thanks': 'Сыйлықтарға рахмет!',
+  'finale.signature': '— Аяз Ата',
   'finale.skip': 'Өткізіп жіберу',
 
   'goal.take-parts': 'Жәшіктен бөлшек ал',
@@ -235,6 +237,6 @@ export const kk: Strings = {
   'goal.throw-thief': 'Домалақты тышқанға лақтыр',
   'goal.king-trap': 'Патшаның аяғының астына лақтыр — күртік оны құлатады',
   'goal.king-big': 'Патша жатыр! Үлкен домалақпен соқ',
-  'goal.loot': 'Тышқандар ұрлаған ойыншықтарды жина',
+  'goal.loot': 'Сыйлықтар: {n}/{total}',
   'goal.hands-full': 'Алдымен қолыңдағыны апарып қой',
 };

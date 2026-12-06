@@ -15,10 +15,11 @@ const SCALE = 1.3;
  * Each hero's pictures: the Nutcracker, and the ballerina as the second player. Animation keys match
  * the sheet keys. Both action sheets keep the throw in frame 2 and the work at a station in frame 3.
  */
-type Skin = { idle: string; walk: string; actions: string; push: string };
+/** `emotions` is the sheet, `joy` its cheering animation. */
+type Skin = { idle: string; walk: string; actions: string; push: string; emotions: string; joy: string };
 const SKINS: readonly Skin[] = [
-  { idle: 'nutcracker-idle', walk: 'nutcracker-walk', actions: 'nutcracker-actions', push: 'nutcracker-push' },
-  { idle: 'ballerina-idle', walk: 'ballerina-walk', actions: 'ballerina-actions', push: 'ballerina-push' },
+  { idle: 'nutcracker-idle', walk: 'nutcracker-walk', actions: 'nutcracker-actions', push: 'nutcracker-push', emotions: 'nutcracker-emotions', joy: 'nutcracker-joy' },
+  { idle: 'ballerina-idle', walk: 'ballerina-walk', actions: 'ballerina-actions', push: 'ballerina-push', emotions: 'ballerina-emotions', joy: 'ballerina-joy' },
 ];
 
 /** In mouse_king_dash_wide.png the King's feet are at 39% of the width, the sword sticking out ahead. */
@@ -47,6 +48,8 @@ export class ActorsView {
   private world: World;
   private kingLeftAt: number | null = null;
   private readonly headTops: HeadTops;
+  /** In the finale the heroes cheer instead of doing whatever they did. */
+  private cheering = false;
 
   constructor(private readonly scene: Phaser.Scene, world: World, private readonly looks: () => Looks) {
     this.world = world;
@@ -61,7 +64,7 @@ export class ActorsView {
       facing: 1,
     }));
 
-    this.headTops = measureHeadTops(scene, SKINS.flatMap(skin => [skin.idle, skin.walk, skin.actions, skin.push]));
+    this.headTops = measureHeadTops(scene, SKINS.flatMap(skin => [skin.idle, skin.walk, skin.actions, skin.push, skin.emotions]));
     this.mice = new Pool(mouse => this.createMouse(mouse), (container, mouse) => this.updateMouse(container, mouse));
 
     this.kingShadow = scene.add.ellipse(0, 0, 180, 48, 0x000000, .3).setVisible(false);
@@ -89,7 +92,9 @@ export class ActorsView {
     const skin = SKINS[player.id]!;
 
     body.setPosition(player.x, player.y).setFlipX(s.facing < 0).setDepth(standing(player.y)).setAngle(0);
-    if (pose.kind === 'push') {
+    if (this.cheering) {
+      body.play(skin.joy, true);
+    } else if (pose.kind === 'push') {
       if (pose.moving) body.play(skin.push, true); else body.stop().setTexture(skin.push, 0);
     } else if (pose.kind === 'walk') {
       body.play(skin.walk, true);
@@ -122,6 +127,10 @@ export class ActorsView {
     const local = new Phaser.Math.Vector2((top.x - FRAME_SIZE / 2) * side * SCALE, (top.y + CROWN_DROP - FRAME_SIZE * .95) * SCALE)
       .rotate(body.rotation);
     crown.setPosition(body.x + local.x, body.y + local.y).setRotation(body.rotation).setFlipX(body.flipX).setDepth(body.depth + .5);
+  }
+
+  cheer(on: boolean) {
+    this.cheering = on;
   }
 
   // ---- Mice ------------------------------------------------------------------

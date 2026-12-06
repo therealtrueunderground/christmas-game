@@ -115,11 +115,11 @@ export class Hud {
     // On a phone the button to press is shown as its icon (see .hints in style.css), not a key name.
     if (touchFirst) {
       line.dataset.key = goal.key ?? '';
-      this.set(line, t(goal.text));
+      this.set(line, t(goal.text, goal.values));
       return;
     }
     const key = goal.key === 'action' ? line.dataset.action : goal.key === 'snow' ? line.dataset.snow : '';
-    this.set(line, `${key ? `[${key}] ` : ''}${t(goal.text)}`);
+    this.set(line, `${key ? `[${key}] ` : ''}${t(goal.text, goal.values)}`);
   }
 
   private syncTickets(world: World) {

@@ -37,7 +37,7 @@ export function createWorld({ mode, difficulty, players, seed }: SessionOptions)
     orders: [], nextOrderAt: seconds(1), delivered: 0, stolen: 0, integrity: HEARTS,
     drive: { mode: 'running', heat: 0, cooledFor: 0, belt: 0 },
     balls: [], drifts: [], water: [], ice: [], mice: [], nextThiefAt: 0, nextSaboteurAt: 0,
-    king: createKing(tuning.kingHits), loot: [], score: 0, combo: createCombo(),
+    king: createKing(tuning.kingHits), loot: [], lootTotal: 0, score: 0, combo: createCombo(),
     upgrades: [], upgradeChoices: [], modifiers: modifiersFor([]),
     tutorial: mode.kind === 'campaign' && levelById(mode.level).tutorial,
   };
@@ -284,6 +284,7 @@ function startLoot(world: World) {
     }
     world.loot.push({ id: ++world.serial, x: spot.x, y: spot.y, toy: toys[i % toys.length]! });
   }
+  world.lootTotal = world.loot.length;
 }
 
 function tickLoot(world: World, events: WorldEvent[]) {
