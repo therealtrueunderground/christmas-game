@@ -4,11 +4,11 @@
 
 **Лепи снег, сбивай мышей, выдавай подарки — и одолей Мышиного Короля.**
 
-![Phaser 3](https://img.shields.io/badge/Phaser-3.90-c8342c?style=flat-square) ![TypeScript](https://img.shields.io/badge/TypeScript-5.9-1d1426?style=flat-square&logo=typescript&logoColor=ffd45a) ![Платформы](https://img.shields.io/badge/браузер_·_Android-игра-ffd45a?style=flat-square) ![Языки](https://img.shields.io/badge/қазақша_·_русский_·_English-3_языка-7bd36a?style=flat-square)
+![Phaser 3](https://img.shields.io/badge/Phaser-3.90-c8342c?style=flat-square) ![TypeScript](https://img.shields.io/badge/TypeScript-5.9-1d1426?style=flat-square&logo=typescript&logoColor=ffd45a) ![Платформы](https://img.shields.io/badge/браузер_·_Android-игра-ffd45a?style=flat-square) ![Языки](https://img.shields.io/badge/қазақша_·_русский_·_English-3_языка-7bd36a?style=flat-square) ![Made with love](https://img.shields.io/badge/made_with-love-e0245e?style=flat-square)
 
 **[Играть в браузере](https://therealtrueunderground.github.io/christmas-game/)** · **[Запустить у себя](#как-запустить)** · **[Скачать APK](https://github.com/therealtrueunderground/christmas-game/releases/latest)**
 
-<img src=".github/readme/gameplay.webp" alt="Уровень «Мышиный Король» вдвоём: красный Щелкунчик катает ком, синий идёт к столу, Король заносит меч, на полу лужа и лёд" width="860">
+<img src=".github/readme/gameplay.webp" alt="Уровень «Мышиный Король» вдвоём: Щелкунчик катает ком на куче снега, балерина бежит рядом, Король заносит меч, на полу ледяная дорожка" width="860">
 
 </div>
 
