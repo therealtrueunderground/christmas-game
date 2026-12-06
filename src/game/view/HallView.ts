@@ -1,6 +1,6 @@
 // The workshop itself: the painted hall, what is seen through its windows, the drive and the toys on the line.
 import Phaser from 'phaser';
-import { CLIENT_SPOT, CUTOUTS, DRIVE, DRIVE_FOOT, LEVER, OPEN_WINDOW, STATIONS, WORLD, type CutoutId } from '../../config/hall';
+import { CLIENT_SPOT, CUTOUTS, DRIVE, DRIVE_FOOT, LEVER, OPEN_WINDOW, STATIONS, WINDOW_SASH, WINDOW_SNOW, WORLD, type CutoutId } from '../../config/hall';
 import type { Weather } from '../../config/modes';
 import { beltPoint, mood, PACK_BEATS, packLocked } from '../../sim/factory';
 import type { ClientId, Loot, Order, World } from '../../sim/types';
@@ -65,6 +65,10 @@ export class HallView {
     this.client = scene.add.sprite(CLIENT_SPOT.x, CLIENT_SPOT.y + 60, clientKey('girl'), FRAME.client.wait)
       .setOrigin(.5, 1).setDepth(DEPTH.behindGlass).setVisible(false);
     scene.add.image(0, 0, 'hall').setOrigin(0).setDepth(DEPTH.hall);
+    // The open sash sways in the draught (harder in a blizzard); the snow on the sill stays in front of it.
+    scene.add.sprite(WINDOW_SASH.x, WINDOW_SASH.y, 'window-sash').setOrigin(0).setDepth(DEPTH.hall + 1)
+      .play(weather === 'blizzard' ? 'window-sash-gale' : 'window-sash');
+    scene.add.image(WINDOW_SNOW.x, WINDOW_SNOW.y, 'window-snow').setOrigin(0).setDepth(DEPTH.hall + 2);
     // Furniture cut out of the hall, so characters walking behind it are hidden only by the furniture.
     for (const cut of CUTOUTS) scene.add.image(cut.left, cut.top, cutoutKey(cut.id)).setOrigin(0).setDepth(standing(cut.base));
     this.addLights(weather);
