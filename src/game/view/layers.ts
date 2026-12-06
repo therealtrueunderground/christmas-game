@@ -19,9 +19,9 @@ export const DEPTH = {
 /** Same font stack as the HTML interface (see style.css). */
 export const FONT = '"Game", "Trebuchet MS", Verdana, sans-serif';
 
-/** Uniform colours: the second Nutcracker wears blue. */
-export const PLAYER_COLORS = [0xff5a4e, 0x5ab4ff] as const;
-export const PLAYER_CSS = ['#ff5a4e', '#5ab4ff'] as const;
+/** Each hero's colour for labels, arrows and aim lines: the Nutcracker's red coat, the ballerina's pink. */
+export const PLAYER_COLORS = [0xff5a4e, 0xff7ad8] as const;
+export const PLAYER_CSS = ['#ff5a4e', '#ff7ad8'] as const;
 
 /** Looks earned with trophies (see game/trophies.ts), switched on or off in the trophies screen. */
 export type Looks = { goldenSnow: boolean; crown: boolean };

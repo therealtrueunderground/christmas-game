@@ -11,12 +11,14 @@ import { playerPose } from './pose';
 
 /** Characters are drawn a bit larger than the pack's 1:1 so the heroes read well next to the furniture. */
 const SCALE = 1.3;
-/** Each Nutcracker's pictures: the second one wears blue. Animation keys match the sheet keys. */
-type Skin = { idle: string; walk: string; actions: string; push: string | null };
+/**
+ * Each hero's pictures: the Nutcracker, and the ballerina as the second player. Animation keys match
+ * the sheet keys. Both action sheets keep the throw in frame 2 and the work at a station in frame 3.
+ */
+type Skin = { idle: string; walk: string; actions: string; push: string };
 const SKINS: readonly Skin[] = [
   { idle: 'nutcracker-idle', walk: 'nutcracker-walk', actions: 'nutcracker-actions', push: 'nutcracker-push' },
-  // There is no blue pushing sheet yet, so the blue Nutcracker walks while he rolls a ball.
-  { idle: 'nutcracker-blue-idle', walk: 'nutcracker-blue-walk', actions: 'nutcracker-blue-actions', push: null },
+  { idle: 'ballerina-idle', walk: 'ballerina-walk', actions: 'ballerina-actions', push: 'ballerina-push' },
 ];
 
 /** In mouse_king_dash_wide.png the King's feet are at 39% of the width, the sword sticking out ahead. */
@@ -59,7 +61,7 @@ export class ActorsView {
       facing: 1,
     }));
 
-    this.headTops = measureHeadTops(scene, SKINS.flatMap(skin => [skin.idle, skin.walk, skin.actions, ...(skin.push ? [skin.push] : [])]));
+    this.headTops = measureHeadTops(scene, SKINS.flatMap(skin => [skin.idle, skin.walk, skin.actions, skin.push]));
     this.mice = new Pool(mouse => this.createMouse(mouse), (container, mouse) => this.updateMouse(container, mouse));
 
     this.kingShadow = scene.add.ellipse(0, 0, 180, 48, 0x000000, .3).setVisible(false);
@@ -87,11 +89,11 @@ export class ActorsView {
     const skin = SKINS[player.id]!;
 
     body.setPosition(player.x, player.y).setFlipX(s.facing < 0).setDepth(standing(player.y)).setAngle(0);
-    if (pose.kind === 'push' && skin.push) {
+    if (pose.kind === 'push') {
       if (pose.moving) body.play(skin.push, true); else body.stop().setTexture(skin.push, 0);
-    } else if (pose.kind === 'walk' || (pose.kind === 'push' && pose.moving)) {
+    } else if (pose.kind === 'walk') {
       body.play(skin.walk, true);
-    } else if (pose.kind === 'idle' || pose.kind === 'push') {
+    } else if (pose.kind === 'idle') {
       body.stop().setTexture(skin.idle);
       if (pose.kind === 'idle' && pose.wobble) body.setAngle(Math.sin(this.scene.time.now / 50) * 8);
     } else {
