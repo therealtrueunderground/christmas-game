@@ -3,7 +3,7 @@ import { viewFor } from './config/hall';
 import { Boot } from './game/scenes/Boot';
 import { Play } from './game/scenes/Play';
 import { App } from './game/ui/App';
-import { android, bindAndroid } from './game/android';
+import { android, bindNative } from './game/native';
 import { element } from './game/dom';
 import { touchFirst } from './game/device';
 import './style.css';
@@ -49,7 +49,7 @@ const fitView = () => {
 };
 new ResizeObserver(fitView).observe(stage);
 
-bindAndroid(lifetime.signal);
+bindNative(lifetime.signal);
 game.events.once('destroy', () => lifetime.abort());
 
 // In development the running game and menus are reachable from the browser console as `game` and `app`.

@@ -58,6 +58,8 @@ npm start
 
 **Android** 7.0 и новее. Готовый `Nutcracker-and-the-Gift-Factory.apk` лежит в [последнем релизе](https://github.com/therealtrueunderground/christmas-game/releases/latest), его собирает GitHub Actions по тегу `v*`. Для локальной сборки нужны JDK 21 и Android SDK 36 с Build Tools 36.0.0. На телефоне приложение называется «Щелкунчик и фабрика подарков», если система на русском, и Nutcracker and the Gift Factory на других языках.
 
+**iPhone и iPad** с iOS 15 и новее. GitHub Actions собирает неподписанный `Nutcracker-and-the-Gift-Factory.ipa` на macOS по тегу `v*` и кладёт его в релиз. Apple запускает только подписанные приложения, поэтому `.ipa` ставится через [Sideloadly](https://sideloadly.io) с Windows или macOS: подключи iPhone кабелем, войди своим Apple ID, и Sideloadly подпишет и установит игру. С бесплатным Apple ID приложение работает 7 дней, потом его надо поставить заново. Перед первым запуском включи на iPhone «Режим разработчика» (Настройки → Конфиденциальность и безопасность) и разреши свой Apple ID в «Настройки → Основные → VPN и управление устройством». Локально iOS-проект обновляет `npm run ios:sync`, а собрать его можно только в Xcode на Mac.
+
 ## Чьё это всё
 
 | Что | Откуда | Лицензия |

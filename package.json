@@ -15,12 +15,14 @@
     "test": "vitest run",
     "verify": "npm run typecheck && npm test && npm run build",
     "android:sync": "npm run build && cap sync android",
-    "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug"
+    "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug",
+    "ios:sync": "npm run build && cap sync ios"
   },
   "dependencies": {
     "@capacitor/android": "8.6.3",
     "@capacitor/app": "8.1.2",
     "@capacitor/core": "8.6.3",
+    "@capacitor/ios": "8.6.3",
     "phaser": "3.90.0"
   },
   "devDependencies": {
