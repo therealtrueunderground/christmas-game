@@ -1,0 +1,10 @@
+{
+  "hammer.png": {"frame": [72, 72], "frames": 4, "order": [0, 1, 2, 3], "impact_frame": 2,
+    "pivot_in_frame": [12, 42], "impact_point_in_frame": [56, 52],
+    "place": "верстак: точка удара на игрушке на столешнице, примерно (500, 520); пивот — конец ручки"},
+  "hammer_spark.png": {"frame": [30, 30], "frames": 3, "play_on": "кадр 2 молотка, в точке удара"},
+  "gift_build.png": {"frame": [72, 72], "frames": 5,
+    "stages": ["пустая коробка", "игрушка внутри", "крышка", "лента", "бант + искры"],
+    "place_bottom_center": {"x": 1490, "y": 545}, "note": "упаковочный стол, по этапам сборки подарка"},
+  "belt.json": "ленты конвейера: TileSprite в прямоугольнике, tilePosition += скорость * flow"
+}

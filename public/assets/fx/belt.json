@@ -1,0 +1,62 @@
+{
+ "belt_left": {
+  "file": "fx/belt_left.png",
+  "x": 414,
+  "y": 594,
+  "width": 45,
+  "height": 261,
+  "flow": [
+   0,
+   1
+  ],
+  "tile": [
+   45,
+   36
+  ]
+ },
+ "belt_bottom_a": {
+  "file": "fx/belt_bottom_a.png",
+  "x": 471,
+  "y": 867,
+  "width": 225,
+  "height": 39,
+  "flow": [
+   1,
+   0
+  ],
+  "tile": [
+   36,
+   39
+  ]
+ },
+ "belt_bottom_b": {
+  "file": "fx/belt_bottom_b.png",
+  "x": 819,
+  "y": 867,
+  "width": 630,
+  "height": 39,
+  "flow": [
+   1,
+   0
+  ],
+  "tile": [
+   36,
+   39
+  ]
+ },
+ "belt_right": {
+  "file": "fx/belt_right.png",
+  "x": 1464,
+  "y": 603,
+  "width": 48,
+  "height": 252,
+  "flow": [
+   0,
+   -1
+  ],
+  "tile": [
+   48,
+   36
+  ]
+ }
+}
