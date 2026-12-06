@@ -18,7 +18,7 @@ const IMAGES = {
   lever: 'props/lever.png',
   'gift-pile': 'props/gift_pile.png',
   'nutcracker-idle': 'chars/nutcracker_idle.png',
-  'nutcracker-blue-idle': 'chars/nutcracker_blue_idle.png',
+  'ballerina-idle': 'chars/ballerina_idle.png',
   'king-windup': 'chars/mouse_king_windup.png',
   'king-lunge': 'chars/mouse_king_dash_wide.png',
   'client-girl-angry': 'chars/client_girl_angry.png',
@@ -55,8 +55,9 @@ const SHEETS = {
   'nutcracker-walk': ['chars/nutcracker_walk.png', 160],
   'nutcracker-actions': ['chars/nutcracker_actions.png', 160],
   'nutcracker-push': ['chars/nutcracker_push.png', 160],
-  'nutcracker-blue-walk': ['chars/nutcracker_blue_walk.png', 160],
-  'nutcracker-blue-actions': ['chars/nutcracker_blue_actions.png', 160],
+  'ballerina-walk': ['chars/ballerina_walk.png', 160],
+  'ballerina-actions': ['chars/ballerina_actions.png', 160],
+  'ballerina-push': ['chars/ballerina_push.png', 160],
   thief: ['chars/mouse_thief.png', 96],
   saboteur: ['chars/mouse_saboteur.png', 96],
   king: ['chars/mouse_king.png', 224],
@@ -120,7 +121,8 @@ export function createAnimations(scene: Phaser.Scene) {
   make('window-sash', 'window-sash', [0, 1, 2, 3, 2, 1], 4);
   make('window-sash-gale', 'window-sash', [0, 1, 2, 3, 2, 1], 9);
   make('nutcracker-walk', 'nutcracker-walk', [0, 1, 2, 3], 10);
-  make('nutcracker-blue-walk', 'nutcracker-blue-walk', [0, 1, 2, 3], 10);
+  make('ballerina-walk', 'ballerina-walk', [0, 1, 2, 3], 10);
+  make('ballerina-push', 'ballerina-push', [0, 1, 2, 3], 8);
   make('nutcracker-push', 'nutcracker-push', [0, 1, 2, 3], 8);
   make('thief-run', 'thief', [FRAME.thief.runA, FRAME.thief.runB], 10);
   make('saboteur-step', 'saboteur', [FRAME.saboteur.stepA, FRAME.saboteur.stepB], 8);
