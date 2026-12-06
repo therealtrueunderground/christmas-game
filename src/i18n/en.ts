@@ -89,6 +89,7 @@ export const en: Strings = {
   'rotate.text': 'Turn your phone sideways',
 
   'credits.title': 'Credits',
+  'credits.team': 'Made by the team',
   'credits.text': 'Made at a Christmas hackathon. Code: Phaser 3 and TypeScript. Art: the team\'s pixel art pack. Font: Tiny5 (SIL OFL). Sounds: Kenney and OpenGameArt authors (CC0). Music: "Jingle Bells 3", "Holiday Weasel" by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0. The full list is in the README.',
 
   'pause.title': 'Pause',
