@@ -42,7 +42,7 @@ export function nextGoal(world: World, player: Player): Goal | null {
     if (king.phase === 'stunned') return { text: 'goal.king-big', at: { x: king.x, y: king.y - 80 }, key: 'snow' };
     if (thief) return { text: 'goal.throw-thief', at: thief, key: 'snow' };
     if (driveTrouble) return { text: 'goal.throw-drive', at: DRIVE, key: 'snow' };
-    if (king.phase === 'aim' || king.phase === 'stalk') return { text: 'goal.king-trap', at: king, key: 'snow' };
+    if (king.phase === 'aim' || king.phase === 'stalk' || king.phase === 'hunt') return { text: 'goal.king-trap', at: king, key: 'snow' };
     return { text: 'goal.throw', at: null, key: 'snow' };
   }
 
