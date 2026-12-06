@@ -1,4 +1,4 @@
-import { LEFT_HANDS, RIGHT_HANDS, type KeyLayout } from './keyboard';
+import { isMouseCode, LEFT_HANDS, RIGHT_HANDS, type KeyLayout } from './keyboard';
 
 export const ACTIONS = ['up', 'down', 'left', 'right', 'action', 'snow'] as const;
 export type BindingAction = typeof ACTIONS[number];
@@ -15,6 +15,7 @@ const keyGroups = [
   /^Numpad(?:[0-9]|Add|Subtract|Multiply|Divide|Decimal|Comma|Enter|Equal|ParenLeft|ParenRight)$/,
   /^(?:Space|Enter|Shift(?:Left|Right)|Backspace|Delete|Insert|Home|End|PageUp|PageDown)$/,
   /^(?:Backquote|Backslash|BracketLeft|BracketRight|Comma|Equal|IntlBackslash|IntlRo|IntlYen|Minus|Period|Quote|Semicolon|Slash)$/,
+  /^Mouse[012]$/,
 ];
 const bindable = (code: unknown): code is string => typeof code === 'string' && code === code.trim() && code !== 'KeyP'
   && keyGroups.some(group => group.test(code));
@@ -52,6 +53,15 @@ export function parseBindings(raw: unknown): Bindings {
   });
   for (const { player, action } of missing) {
     result[player][action] = DEFAULT_BINDINGS[player][action].filter(code => !used.has(code));
+    for (const code of result[player][action]) used.add(code);
+  }
+  // Keys saved before mouse buttons could be bound have none: the default mouse button goes back where it was.
+  for (const { player, action } of slots) {
+    for (const code of DEFAULT_BINDINGS[player][action].filter(isMouseCode)) {
+      if (used.has(code)) continue;
+      result[player][action] = [...result[player][action], code];
+      used.add(code);
+    }
   }
   return result;
 }

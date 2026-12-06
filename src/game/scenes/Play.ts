@@ -141,7 +141,7 @@ export class Play extends Phaser.Scene {
     this.goals = world.players.map(player => nextGoal(world, player));
     const hints = this.host.hints() || world.tutorial;
     this.hall.sync(world);
-    this.snow.sync(world, id => (id === 0 && this.controls.aimingWithMouse ? this.controls.pointerInWorld() : null));
+    this.snow.sync(world, id => (id === this.controls.mouseAimer ? this.controls.pointerInWorld() : null));
     this.actors.sync(world);
     this.markers.sync(this.goals, hints && !this.finale);
     this.host.hud.update(world, this.goals, hints && !this.finale);

@@ -50,3 +50,14 @@ test('duplicate saved codes are assigned at most once', () => {
   expect(parsed[0].up).toEqual(['KeyQ']);
   expect(parsed[0].down).toEqual(['KeyS']);
 });
+
+test('mouse buttons can be bound, and keys saved before that keep the left button on the throw', () => {
+  const result = rebind(DEFAULT_BINDINGS, 1, 'action', 'Mouse2');
+  expect(result.reason).toBeUndefined();
+  expect(result.bindings[1].action).toEqual(['Mouse2', 'NumpadEnter']);
+  const saved = [{ ...LEFT_HANDS, snow: ['Space'] }, RIGHT_HANDS];
+  expect(parseBindings(saved)[0].snow).toEqual(['Space', 'Mouse0']);
+  const moved = rebind(DEFAULT_BINDINGS, 0, 'action', 'Mouse0').bindings;
+  expect(parseBindings(moved)[0].snow).toEqual(['Space']);
+  expect(parseBindings(moved)[0].action).toEqual(['Mouse0']);
+});
