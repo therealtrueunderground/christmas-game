@@ -1,6 +1,6 @@
 // The workshop itself: the painted hall, what is seen through its windows, the drive and the toys on the line.
 import Phaser from 'phaser';
-import { CLIENT_SPOT, CUTOUTS, DRIVE, DRIVE_FOOT, LEVER, OPEN_WINDOW, STATIONS, WINDOW_SASH, WINDOW_SNOW, WORLD, type CutoutId } from '../../config/hall';
+import { BELT_TILES, CLIENT_SPOT, CUTOUTS, DRIVE, DRIVE_FOOT, LEVER, OPEN_WINDOW, STATIONS, WINDOW_SASH, WINDOW_SNOW, WORLD, type CutoutId } from '../../config/hall';
 import type { Weather } from '../../config/modes';
 import { beltPoint, mood, PACK_BEATS, packLocked } from '../../sim/factory';
 import type { ClientId, Loot, Order, World } from '../../sim/types';
@@ -35,8 +35,12 @@ type PackFeel = { lift: number; squash: number; stretch: number; dx: number; bea
 
 /** The gift's middle sits this far above the spot it stands on (toys are drawn from .85 of their height). */
 const TOY_MIDDLE = 96 * ON_TABLE_SCALE * .35;
-/** Wrapping paper climbs over the toy: after the second beat it covers this much of the box picture. */
-const PAPER_COVER = .55;
+/** Where the hammer hits the toy on the workbench, and the gift being wrapped stands on the packing table. */
+const HAMMER_HIT = { x: 452, y: 512 };
+/** The wrapping steps of gift_build.png by the beats hit so far, and how long the last two steps show after the last beat. */
+const WRAP_FRAME = (beats: number) => (beats >= 2 ? FRAME.giftBuild.lid : FRAME.giftBuild.toyIn);
+const RIBBON_MS = 220;
+const BOW_MS = 420;
 const RING_COLOR: Record<RingTone, number> = { wait: 0xffffff, hit: 0xffffff, perfect: 0xffd45a, locked: 0xff7a6a };
 const RING_WIDTH: Record<RingTone, number> = { wait: 3, hit: 5, perfect: 6, locked: 3 };
 
@@ -55,7 +59,9 @@ export class HallView {
   private readonly packing = new Map<number, PackFeel>();
   /** When each gift being wrapped last moved on a beat, to stretch it on the hit. */
   private readonly lastHits = new Map<number, { beats: number; tick: number }>();
-  private readonly paper: Pool<Order, Phaser.GameObjects.Image>;
+  private readonly belts: { tile: Phaser.GameObjects.TileSprite; flow: { x: number; y: number } }[];
+  private readonly hammer: Phaser.GameObjects.Sprite;
+  private readonly spark: Phaser.GameObjects.Sprite;
   private readonly rhythm: Phaser.GameObjects.Graphics;
 
   constructor(private readonly scene: Phaser.Scene, world: World) {
@@ -92,11 +98,19 @@ export class HallView {
       order => scene.add.image(0, 0, toyKey(order.toy)).setOrigin(.5, .85),
       (image, order) => this.placeToy(image, order, this.packing.get(order.id)),
     );
-    // Wrapping paper over the toy on the table, and the ring and dots that show the packing rhythm.
-    this.paper = new Pool(
-      () => scene.add.image(0, 0, 'gift').setOrigin(.5, .85).setCrop(0, 96 * (1 - PAPER_COVER), 96, 96 * PAPER_COVER),
-      (image, order) => this.placePaper(image, order, this.packing.get(order.id)),
-    );
+    // The belt surface runs with the toys and stops with them when the drive overheats.
+    this.belts = BELT_TILES.map(belt => ({
+      tile: scene.add.tileSprite(belt.x, belt.y, belt.width, belt.height, belt.key).setOrigin(0).setDepth(DEPTH.floorDecal),
+      flow: belt.flow,
+    }));
+    // A hammer knocks the toy together on the workbench; sparks fly when it lands. The player stands in front
+    // of the bench while hammering, so these are drawn over the characters to stay in sight.
+    this.hammer = scene.add.sprite(HAMMER_HIT.x, HAMMER_HIT.y, 'hammer').setOrigin(56 / 72, 52 / 72).setDepth(DEPTH.lamplight - 2).setVisible(false);
+    this.spark = scene.add.sprite(HAMMER_HIT.x, HAMMER_HIT.y, 'hammer-spark').setDepth(DEPTH.lamplight - 1).setVisible(false);
+    this.hammer.on(Phaser.Animations.Events.ANIMATION_UPDATE, (_: unknown, frame: Phaser.Animations.AnimationFrame) => {
+      if (frame.index - 1 === FRAME.hammerImpact) this.spark.setVisible(true).play('hammer-spark');
+    });
+    // The ring and dots that show the packing rhythm.
     this.rhythm = scene.add.graphics().setDepth(DEPTH.lamplight + 1);
     // Toys the mice drop when the King falls, waiting on the floor to be picked up.
     this.loot = new Pool(
@@ -148,10 +162,12 @@ export class HallView {
       : order.stage === 'bench' ? ON_BENCH
       : order.stage === 'floor' && order.at ? order.at
       : ON_TABLE;
-    image.setTexture(order.stage === 'bench' ? 'parts' : toyKey(order.toy));
+    // While it is being wrapped the toy becomes the artist's gift in the making: in its box, then under the lid.
+    if (order.stage === 'packing') image.setTexture('gift-build', WRAP_FRAME(feel?.beats ?? 1)).setOrigin(.5, .95);
+    else image.setTexture(order.stage === 'bench' ? 'parts' : toyKey(order.toy)).setOrigin(.5, .85);
     const offsetY = order.stage === 'floor' ? bob(this.scene.time.now) : -(feel?.lift ?? 0);
     image.setPosition(spot.x + (feel?.dx ?? 0), spot.y + offsetY);
-    const scale = order.stage === 'belt' ? .6 : order.stage === 'floor' ? ON_FLOOR_SCALE : ON_TABLE_SCALE;
+    const scale = order.stage === 'belt' ? .6 : order.stage === 'floor' ? ON_FLOOR_SCALE : order.stage === 'packing' ? 1 : ON_TABLE_SCALE;
     this.squashed(image, scale, feel);
     image.setDepth(order.stage === 'belt' ? DEPTH.floorDecal + 5
       : order.stage === 'floor' ? standing(spot.y) + 40
@@ -165,12 +181,11 @@ export class HallView {
     image.setScale(scale * (1 + squash - stretch * .5), scale * (1 - squash + stretch));
   }
 
-  private placePaper(image: Phaser.GameObjects.Image, order: Order, feel?: PackFeel) {
-    const visible = order.stage === 'packing' && feel !== undefined && feel.beats >= 2;
-    image.setVisible(visible);
-    if (!visible) return;
-    image.setPosition(ON_TABLE.x + feel.dx, ON_TABLE.y - feel.lift).setDepth(ON_TABLE_DEPTH + .5);
-    this.squashed(image, ON_TABLE_SCALE, feel);
+  /** The last beat: the gift gets its ribbon, then its bow, before the player picks it up. */
+  wrapped() {
+    const gift = this.scene.add.image(ON_TABLE.x, ON_TABLE.y, 'gift-build', FRAME.giftBuild.ribbon).setOrigin(.5, .95).setDepth(ON_TABLE_DEPTH);
+    this.scene.time.delayedCall(RIBBON_MS, () => gift.setFrame(FRAME.giftBuild.bow));
+    this.scene.time.delayedCall(RIBBON_MS + BOW_MS, () => gift.destroy());
   }
 
   /** Shows the client who just got a gift, smiling, for a moment. */
@@ -243,7 +258,7 @@ export class HallView {
     const now = this.scene.time.now;
     this.measurePacking(world);
     this.toys.sync(world.orders);
-    this.paper.sync(world.orders);
+    this.syncStations(world);
     this.drawRhythm();
     this.loot.sync(world.loot);
 
@@ -268,6 +283,13 @@ export class HallView {
     const pulling = world.king.phase === 'lever';
     this.lever.setFlipX(pulling || drive.mode === 'hot');
     this.fog?.setTilePosition(now * .03, now * .005);
+  }
+
+  private syncStations(world: World) {
+    for (const { tile, flow } of this.belts) tile.setTilePosition(-world.drive.belt * flow.x, -world.drive.belt * flow.y);
+    const hammering = world.players.some(player => player.work?.kind === 'assemble');
+    if (hammering && !this.hammer.visible) this.hammer.setVisible(true).play('hammer');
+    if (!hammering && this.hammer.visible) this.hammer.stop().setVisible(false);
   }
 
   /** A small thermometer over the drive: green while cool, red and blinking when it overheats, blue after a snowball. */
