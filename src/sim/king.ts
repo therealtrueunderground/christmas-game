@@ -115,7 +115,7 @@ function charge(world: World, king: King, events: WorldEvent[]) {
     if (drift) world.drifts = world.drifts.filter(d => d !== drift);
     set(king, 'stunned', TIMING.stunned);
     const { points, combo } = scoreSuccess(world, POINTS.kingStunned);
-    events.push({ kind: 'king-stunned', at: { x: king.x, y: king.y }, points, combo });
+    events.push({ kind: 'king-stunned', at: { x: king.x, y: king.y }, points, combo, cause: drift ? 'drift' : 'ice' });
     return;
   }
   for (const player of world.players) {

@@ -4,7 +4,7 @@ import { distance } from '../../sim/geometry';
 import { BIG_BALL, FREEZE_AFTER, throwPreview, WATER_LIFE } from '../../sim/snow';
 import type { Ball, Drift, Ice, Water, World } from '../../sim/types';
 import { aimFor } from '../../sim/world';
-import { DEPTH, PLAYER_COLORS, Pool, standing } from './layers';
+import { DEPTH, PLAYER_COLORS, Pool, standing, type Looks } from './layers';
 
 /** The ball in snowball.png is about 80 px across; drift.png's mound about 110 px. */
 const BALL_ART = 80;
@@ -21,6 +21,9 @@ const PUDDLE_ART = 246;
  */
 const WATER_TINT = 0x8cc4ff;
 const ICE_TINT = 0xd8f2ff;
+/** Golden snowballs, a trophy reward: the ball is gilded and leaves a trail of sparks. */
+const GOLD_TINT = 0xffe08a;
+const GOLD_SPARKS = [0xffd45a, 0xfff1b0, 0xffb84a];
 
 export class SnowView {
   private readonly balls: Pool<Ball, Phaser.GameObjects.Container>;
@@ -31,8 +34,13 @@ export class SnowView {
   private readonly frost: Phaser.GameObjects.Graphics;
   private readonly aim: Phaser.GameObjects.Graphics;
   private readonly held: Phaser.GameObjects.Image[];
+  private readonly sparks: Phaser.GameObjects.Particles.ParticleEmitter;
 
-  constructor(scene: Phaser.Scene, world: World) {
+  constructor(scene: Phaser.Scene, world: World, private readonly looks: () => Looks) {
+    this.sparks = scene.add.particles(0, 0, 'sparkle', {
+      lifespan: 700, speed: { min: 10, max: 70 }, scale: { start: .8, end: 0 }, alpha: { start: 1, end: 0 },
+      tint: GOLD_SPARKS, blendMode: Phaser.BlendModes.ADD, emitting: false,
+    }).setDepth(DEPTH.lamplight - 1);
     this.frost = scene.add.graphics().setDepth(DEPTH.floorDecal + 2);
     this.aim = scene.add.graphics().setDepth(DEPTH.telegraph);
     this.held = world.players.map(() => scene.add.image(0, 0, 'snowball').setOrigin(.5, .9).setVisible(false));
@@ -44,9 +52,11 @@ export class SnowView {
       ]),
       (container, ball) => {
         const size = ball.radius * 2 / BALL_ART;
+        const golden = this.looks().goldenSnow;
         container.setPosition(ball.pos.x, ball.pos.y).setDepth(standing(ball.pos.y));
         (container.list[0] as Phaser.GameObjects.Ellipse).setScale(size * 1.6);
-        (container.list[1] as Phaser.GameObjects.Image).setScale(size).setAngle(ball.left * 2);
+        (container.list[1] as Phaser.GameObjects.Image).setScale(size).setAngle(ball.left * 2).setTint(golden ? GOLD_TINT : 0xffffff);
+        if (golden) this.sparks.emitParticleAt(ball.pos.x, ball.pos.y - FLIGHT, 3);
       },
     );
     this.drifts = new Pool(
@@ -109,7 +119,7 @@ export class SnowView {
       if (!player.charge) return;
       const facing = player.facing.x < 0 ? -1 : 1;
       ball.setPosition(player.x + facing * 44, player.y + 4).setScale(player.charge * 2 / BALL_ART).setDepth(standing(player.y) + 2)
-        .setAngle(player.walked * 3);
+        .setAngle(player.walked * 3).setTint(this.looks().goldenSnow ? GOLD_TINT : 0xffffff);
       const heading = aimFor(world, player, mouseAim(player.id));
       const end = throwPreview(world, player, heading, player.charge);
       const color = player.charge >= BIG_BALL ? 0xffe27a : PLAYER_COLORS[player.id];

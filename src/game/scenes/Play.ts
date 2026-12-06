@@ -2,7 +2,7 @@
 import Phaser from 'phaser';
 import { WORLD } from '../../config/hall';
 import { createFrameClock, advanceFrame, type FrameClock } from '../../sim/frameClock';
-import type { World } from '../../sim/types';
+import type { World, WorldEvent } from '../../sim/types';
 import type { UpgradeId } from '../../sim/upgrades';
 import { chooseUpgrade, createWorld, finishFinale, stepWorld, type SessionOptions } from '../../sim/world';
 import type { GameAudio } from '../audio';
@@ -16,6 +16,7 @@ import { Effects } from '../view/Effects';
 import { Finale } from '../view/Finale';
 import { GoalMarkers } from '../view/GoalMarkers';
 import { HallView } from '../view/HallView';
+import type { Looks } from '../view/layers';
 import { SnowView } from '../view/SnowView';
 
 /** What the round needs from the rest of the app (menus, HUD, sound). */
@@ -27,6 +28,9 @@ export type PlayHost = {
   pause: () => void;
   upgrade: (choices: readonly UpgradeId[], wave: number, choose: (id: UpgradeId) => void) => void;
   finish: (world: World) => void;
+  /** Every step's events, for the trophies. */
+  observe: (events: readonly WorldEvent[], world: World) => void;
+  looks: () => Looks;
 };
 
 export type PlayData = { options: SessionOptions; host: PlayHost; bindings?: Bindings };
@@ -66,8 +70,8 @@ export class Play extends Phaser.Scene {
     const camera = this.cameras.main.setBounds(0, 0, WORLD.width, WORLD.height).setRoundPixels(true);
     camera.setScroll((WORLD.width - camera.width) / 2, (WORLD.height - camera.height) / 2);
     this.hall = new HallView(this, world);
-    this.snow = new SnowView(this, world);
-    this.actors = new ActorsView(this, world);
+    this.snow = new SnowView(this, world, this.host.looks);
+    this.actors = new ActorsView(this, world, this.host.looks);
     this.markers = new GoalMarkers(this);
     this.effects = new Effects(this, this.host.hud, this.hall, this.host.audio, { hitStop: ms => { this.clock.freeze = Math.max(this.clock.freeze, ms); } });
     const layouts = layoutsFor(world.players.length as 1 | 2, this.bindings);
@@ -108,6 +112,7 @@ export class Play extends Phaser.Scene {
     const before = { stage: world.stage, phase: world.phase };
     const events = stepWorld(world, inputs);
     this.effects.play(events, world);
+    if (events.length) this.host.observe(events, world);
     if (world.stage !== before.stage || world.phase !== before.phase) this.host.hud.setStageLabel(this.host.stageLabel(world));
 
     switch (world.phase) {

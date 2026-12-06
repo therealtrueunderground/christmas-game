@@ -23,6 +23,9 @@ export const FONT = '"Game", "Trebuchet MS", Verdana, sans-serif';
 export const PLAYER_COLORS = [0xff5a4e, 0x5ab4ff] as const;
 export const PLAYER_CSS = ['#ff5a4e', '#5ab4ff'] as const;
 
+/** Looks earned with trophies (see game/trophies.ts), switched on or off in the trophies screen. */
+export type Looks = { goldenSnow: boolean; crown: boolean };
+
 /** Depth for an object whose feet touch the floor at `y`. */
 export const standing = (y: number) => 100 + y;
 
