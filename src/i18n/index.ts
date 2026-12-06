@@ -15,6 +15,9 @@ export function setLanguage(language: Language) {
   current = DICTIONARIES[language];
   document.documentElement.lang = language;
   document.title = current['game.title'];
+  // Adding the page to a home screen takes its name from these, so they follow the language too.
+  document.querySelector('link[rel="manifest"]')?.setAttribute('href', `manifest-${language}.webmanifest`);
+  document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', current['game.shortTitle']);
   translatePage();
 }
 

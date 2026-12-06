@@ -4,6 +4,7 @@ import type { Strings } from './ru';
 export const en: Strings = {
   'language.name': 'English',
   'game.title': 'Nutcracker and the Gift Factory',
+  'game.shortTitle': 'Nutcracker',
   'game.tagline': 'Roll snow, knock down mice, hand out gifts — and beat the Mouse King.',
 
   'loading.text': 'The workshop is getting ready for the shift…',
