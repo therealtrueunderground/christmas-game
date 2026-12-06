@@ -1,0 +1,78 @@
+name: iOS app
+
+# Builds an unsigned .ipa. Apple only runs signed apps, so it is signed while installing:
+# Sideloadly (Windows or macOS) or Xcode does that with a free Apple ID, for that Apple ID's own iPhones.
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - 'ios/**'
+      - 'capacitor.config.ts'
+      - 'src/game/native.ts'
+      - '.github/workflows/ios-build.yml'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build:
+    # Capacitor 8 needs Xcode 26.
+    runs-on: macos-26
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run verify
+      - run: npx --no-install cap sync ios
+      - name: Build unsigned IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          build="$RUNNER_TEMP/ios-build"
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$build" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' build
+          # An .ipa is the app bundle zipped inside a Payload folder.
+          output="$RUNNER_TEMP/nutcracker-ipa"
+          mkdir -p "$output/Payload"
+          cp -R "$build/Build/Products/Release-iphoneos/App.app" "$output/Payload/"
+          cd "$output"
+          zip -qry Nutcracker-and-the-Gift-Factory.ipa Payload
+          rm -rf Payload
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: nutcracker-ios
+          path: ${{ runner.temp }}/nutcracker-ipa/*.ipa
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: nutcracker-ios
+          path: ipa
+      - name: Attach IPA to the tagged release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        # The Android workflow usually creates the release first; create it here only if it is not there yet.
+        run: |
+          if ! gh release upload "$RELEASE_TAG" ipa/*.ipa --clobber; then
+            gh release create "$RELEASE_TAG" ipa/*.ipa --verify-tag --generate-notes \
+              || gh release upload "$RELEASE_TAG" ipa/*.ipa --clobber
+          fi

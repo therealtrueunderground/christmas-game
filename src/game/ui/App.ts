@@ -16,7 +16,7 @@ import { levelUnlocked, readRecords, saveEndless, saveLevel } from '../records';
 import type { Play, PlayHost } from '../scenes/Play';
 import { readSettings, saveSettings, type Settings } from '../settings';
 import { Hud } from './Hud';
-import { android, keepScreenOn, minimizeApp } from '../android';
+import { android, keepScreenOn, minimizeApp, nativeApp } from '../native';
 import { menuBack } from '../input/menuBack';
 import { touchFirst } from '../device';
 
@@ -93,14 +93,13 @@ export class App {
       element('players').closest('.field')?.setAttribute('hidden', '');
       element('set-controls').hidden = true;
     }
-    if (android) {
-      window.addEventListener('workshop-back', () => this.handleAndroidBack());
-      window.addEventListener('workshop-app-state', event => {
-        this.clearBackHint();
-        if (!(event as CustomEvent<boolean>).detail && this.playing()) this.pause();
-      });
-      element('set-fullscreen').closest('.field')?.setAttribute('hidden', '');
-    }
+    if (android) window.addEventListener('workshop-back', () => this.handleAndroidBack());
+    window.addEventListener('workshop-app-state', event => {
+      this.clearBackHint();
+      if (!(event as CustomEvent<boolean>).detail && this.playing()) this.pause();
+    });
+    // The apps are always full screen, and iPhone browsers cannot go full screen at all.
+    if (nativeApp || !document.fullscreenEnabled) element('set-fullscreen').closest('.field')?.setAttribute('hidden', '');
     this.open('loading');
   }
 
