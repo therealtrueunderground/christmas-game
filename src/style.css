@@ -78,7 +78,7 @@ img { image-rendering: pixelated; }
 }
 
 .screen.keyart {
-  background: url("/assets/ui/title_keyart.png") center / cover no-repeat var(--plum);
+  background: url("/assets/ui/menu_bg.png") center / cover no-repeat var(--plum);
   image-rendering: pixelated;
 }
 
@@ -93,6 +93,9 @@ img { image-rendering: pixelated; }
 }
 
 .screen.keyart > * { position: relative; z-index: 1; }
+
+/* Loading: the artist's splash picture, the progress bar low so it does not cover the music box. */
+#loading { place-items: end center; padding-bottom: calc(var(--u) * 4); background: url("/assets/ui/splash.png") center / cover no-repeat var(--plum); image-rendering: pixelated; }
 .screen.dim { background-color: rgb(20 10 24 / .72); }
 .screen.keyart.dim { background-blend-mode: multiply; background-color: rgb(80 60 90); }
 
@@ -299,14 +302,13 @@ input[type="range"]:focus-visible { outline: 3px solid var(--gold); outline-offs
   max-width: calc(var(--u) * 62);
 }
 
-/* In Russian the artist's logo; in other languages the name on her plaque, until she draws those logos. */
+/* The artist's logo in the game's language; the name stays as text for screen readers. */
 .logo { margin: 0; }
-.logo-art { display: none; width: calc(var(--u) * 34); max-width: 100%; height: auto; filter: drop-shadow(0 calc(var(--u) * .6) calc(var(--u) * 1) #000c); }
-html[lang="ru"] .logo-art { display: block; }
-html[lang="ru"] .logo .plaque { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; padding: 0; }
-.logo .plaque { margin: 0; font-size: calc(var(--u) * 3.6); }
+.logo-art { display: none; width: auto; height: calc(var(--u) * 16); max-width: 100%; filter: drop-shadow(0 calc(var(--u) * .6) calc(var(--u) * 1) #000c); }
+html[lang="kk"] .logo-art[lang="kk"], html[lang="ru"] .logo-art[lang="ru"], html[lang="en"] .logo-art[lang="en"] { display: block; }
+.logo .plaque { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; padding: 0; }
 
-.tagline { font-size: calc(var(--u) * 1.8); text-shadow: 0 2px 0 #000, 0 0 8px #000; margin: 0 0 calc(var(--u) * 1); }
+.tagline { max-width: calc(var(--u) * 40); font-size: calc(var(--u) * 1.8); text-shadow: 0 2px 0 #000, 0 0 8px #000; margin: 0 0 calc(var(--u) * 1); }
 .menu-buttons { display: grid; gap: calc(var(--u) * .5); justify-items: stretch; width: min(100%, calc(var(--u) * 32)); }
 #menu .button { min-height: calc(var(--u) * 4.2); }
 #menu .button.big { min-height: calc(var(--u) * 5); }
@@ -710,8 +712,7 @@ span.trophy-icon { display: grid; place-items: center; font-size: calc(var(--u) 
 @media (max-height: 540px) {
   #menu { padding-left: max(calc(var(--u) * 4), env(safe-area-inset-left)); }
   .menu-column { gap: calc(var(--u) * .8); max-width: 100%; }
-  .logo-art { width: calc(var(--u) * 30); }
-  .logo .plaque { font-size: calc(var(--u) * 2.8); }
+  .logo-art { height: calc(var(--u) * 15); }
   #menu .tagline { display: none; }
   .menu-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(100%, calc(var(--u) * 56)); }
   .menu-buttons > :first-child { grid-column: 1 / -1; }
