@@ -10,7 +10,7 @@ import { assetUrl } from '../assets';
 import { GameAudio } from '../audio';
 import { element } from '../dom';
 import { ACTIONS, DEFAULT_BINDINGS, rebind, type BindingAction, type BindingPlayer, type Bindings } from '../input/bindings';
-import { keyName } from '../input/keyboard';
+import { keyName, mouseCode } from '../input/keyboard';
 import { bindMenuKeys } from '../input/menuKeys';
 import { levelUnlocked, readRecords, saveEndless, saveLevel } from '../records';
 import type { Play, PlayHost } from '../scenes/Play';
@@ -74,6 +74,7 @@ export class App {
     };
     this.bindButtons();
     window.addEventListener('keydown', event => this.captureBinding(event), { capture: true });
+    window.addEventListener('pointerdown', event => this.captureMouseBinding(event), { capture: true });
     bindMenuKeys({
       screen: () => this.top(),
       escape: () => this.escape(),
@@ -364,15 +365,32 @@ export class App {
       return;
     }
 
-    const result = rebind(this.bindings, waiting.player, waiting.action, event.code);
-    if (result.reason || event.altKey || event.ctrlKey || event.metaKey) {
+    this.assignBinding(waiting, event.code, event.altKey || event.ctrlKey || event.metaKey);
+  }
+
+  /** A mouse button pressed while a binding waits is bound like a key, and its click does nothing else. */
+  private captureMouseBinding(event: PointerEvent) {
+    const waiting = this.waiting;
+    if (!waiting || event.pointerType !== 'mouse' || event.button < 0 || event.button > 2) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    // The left button's click would press whatever is under the cursor, the right one opens the browser menu.
+    const follows = event.button === 0 ? 'click' : event.button === 2 ? 'contextmenu' : null;
+    if (follows) window.addEventListener(follows, swallow => { swallow.preventDefault(); swallow.stopImmediatePropagation(); }, { capture: true, once: true });
+    this.waiting = null;
+    this.assignBinding(waiting, mouseCode(event.button), false);
+  }
+
+  private assignBinding(waiting: { player: BindingPlayer; action: BindingAction }, code: string, modified: boolean) {
+    const result = rebind(this.bindings, waiting.player, waiting.action, code);
+    if (result.reason || modified) {
       this.drawBindings(t('controls.reserved'));
       return;
     }
     this.applyBindings(result.bindings);
     const taken = result.taken;
     this.drawBindings(taken ? t('controls.taken', {
-      key: keyName(event.code), player: playerLabel(taken.player), action: t(`controls.${taken.action}`),
+      key: keyName(code), player: playerLabel(taken.player), action: t(`controls.${taken.action}`),
     }) : '');
   }
 

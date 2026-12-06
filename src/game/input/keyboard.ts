@@ -1,13 +1,18 @@
 // Key layouts. Two players share one keyboard: the first on the left (WASD), the second on the right (arrows).
 // Alone, either layout controls the Nutcracker.
 
+import { t } from '../../i18n';
 import type { Bindings } from './bindings';
+
+/** Mouse buttons are bound like keys: Mouse0 is the left button, Mouse1 the middle, Mouse2 the right. */
+export const mouseCode = (button: number) => `Mouse${button}`;
+export const isMouseCode = (code: string) => /^Mouse[012]$/.test(code);
 
 export type KeyLayout = Readonly<{ up: string[]; down: string[]; left: string[]; right: string[]; action: string[]; snow: string[] }>;
 
 export const LEFT_HANDS: KeyLayout = {
   up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'],
-  action: ['KeyE'], snow: ['Space'],
+  action: ['KeyE'], snow: ['Space', 'Mouse0'],
 };
 
 export const RIGHT_HANDS: KeyLayout = {
@@ -25,6 +30,9 @@ export const layoutsFor = (players: 1 | 2, bindings: Bindings = [LEFT_HANDS, RIG
 
 /** Short label for a key code, as printed on the key. */
 export function keyName(code: string) {
+  if (code === 'Mouse0') return t('key.mouseLeft');
+  if (code === 'Mouse1') return t('key.mouseMiddle');
+  if (code === 'Mouse2') return t('key.mouseRight');
   const names: Record<string, string> = {
     Space: 'Space', Enter: 'Enter', NumpadEnter: 'Num Enter', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', Numpad0: 'Num0', Escape: 'Esc',
     ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→',
@@ -55,6 +63,17 @@ export class KeyState {
   }
 
   isDown = (codes: readonly string[]) => codes.some(code => this.down.has(code));
+
+  /** For inputs that are not keyboard keys (mouse buttons). */
+  press(code: string) {
+    if (!this.gameKeys.has(code)) return;
+    if (!this.down.has(code)) this.pressed.add(code);
+    this.down.add(code);
+  }
+
+  release(code: string) {
+    this.down.delete(code);
+  }
 
   /** True once per key press. */
   take(codes: readonly string[]) {
