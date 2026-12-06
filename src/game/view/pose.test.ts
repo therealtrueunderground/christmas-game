@@ -8,7 +8,7 @@ const player = (patch: Partial<PoseInput> = {}): PoseInput => ({ stun: 0, work: 
 describe('Nutcracker pose', () => {
   const cases: [string, PoseInput][] = [
     ['rolling a snowball', player({ charge: 30 })],
-    ['packing a gift', player({ work: { kind: 'pack', orderId: 1, start: 0, beats: 0, perfect: true } })],
+    ['packing a gift', player({ work: { kind: 'pack', orderId: 1, start: 0, beats: 0, perfect: true, missAt: null } })],
     ['assembling a toy', player({ work: { kind: 'assemble', orderId: 1, done: 0 } })],
     ['throwing', player({ throwTicks: 5 })],
     ['standing', player()],

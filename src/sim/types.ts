@@ -36,7 +36,8 @@ export type Order = {
 
 export type Work =
   | { kind: 'assemble'; orderId: number; done: number }
-  | { kind: 'pack'; orderId: number; start: number; beats: number; perfect: boolean };
+  /** `missAt`: the tick of the last off-beat press, which keeps the table deaf for a moment (MISS_LOCK). */
+  | { kind: 'pack'; orderId: number; start: number; beats: number; perfect: boolean; missAt: number | null };
 
 export type Player = Point & {
   id: 0 | 1; vx: number; vy: number; facing: Point;
@@ -98,7 +99,8 @@ export type WorldEvent =
   | { kind: 'overheat' | 'sabotage' | 'slip' | 'mouse-out' | 'toy-dropped' | 'toy-stolen' | 'toy-lost'; at: Point }
   | { kind: 'take-parts' | 'assemble-start' | 'assemble-done' | 'pick-toy'; at: Point; player: 0 | 1 }
   | { kind: 'pack-beat'; at: Point; beat: number; perfect: boolean; player: 0 | 1 }
-  | { kind: 'pack-miss'; at: Point; player: 0 | 1 }
+  /** early: pressed before the beat (it can still be hit); late: the beat went by; left: walked away. */
+  | { kind: 'pack-miss'; at: Point; player: 0 | 1; reason: 'early' | 'late' | 'left' }
   | { kind: 'pack-done'; at: Point; perfect: boolean; player: 0 | 1; points: number; combo: number }
   | { kind: 'deliver'; at: Point; toy: Toy; client: ClientId; points: number; combo: number; player: 0 | 1 }
   | { kind: 'order-new'; at: Point; client: ClientId }
