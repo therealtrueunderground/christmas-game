@@ -237,6 +237,7 @@ export const ru = {
   'goal.king-trap': 'Брось ком Королю под ноги — сугроб его свалит',
   'goal.king-big': 'Король лежит! Большой ком в него',
   'goal.loot': 'Подарки: {n}/{total}',
+  'goal.music-box': 'Шкатулка: следующая мелодия',
   'goal.hands-full': 'Сначала отнеси то, что в руках',
 } as const;
 

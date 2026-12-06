@@ -150,9 +150,9 @@ export class Effects {
         break;
       case 'king-defeated':
         this.sparks.explode(40, at.x, at.y); this.popup(at, `+${e.points}`, GOLD, 52); this.alert('alert.king-defeated', 'good');
-        this.hooks.hitStop(300); this.shake(16, 500); this.audio.playMusic('music-workshop');
+        this.hooks.hitStop(300); this.shake(16, 500); this.audio.playMusic(this.audio.workshopTrack);
         break;
-      case 'king-retreat': this.smoke.explode(12, at.x, at.y - 60); this.audio.playMusic('music-workshop'); break;
+      case 'king-retreat': this.smoke.explode(12, at.x, at.y - 60); this.audio.playMusic(this.audio.workshopTrack); break;
       case 'player-hit': this.shake(12, 300); this.alert('alert.player-hit', 'bad'); this.hooks.hitStop(100); this.audio.cue('hit', .5); break;
       case 'loot-pick': this.sparks.explode(10, at.x, at.y - 30); this.popup(at, '+100', GOLD, 28); this.audio.cue('pickup', 1.3); break;
 

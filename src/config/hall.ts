@@ -40,7 +40,12 @@ export const FURNITURE = {
   boiler: box(1031, 1000, 282, 156),
   throne: box(1550, 1013, 131, 143),
   tree: box(200, 1040, 240, 100),
+  /** The music box by the rug under the tree (the artist's props/musicbox.json). */
+  musicBox: box(540, 1175, 160, 70),
 } as const;
+
+/** Where the music box stands (its feet) and where a player plays it from. */
+export const MUSIC_BOX = { x: 620, y: 1245, use: { x: 620, y: 1200 }, reach: 120 } as const;
 
 /**
  * The conveyor belt, which lies low on the floor. The King cannot cross it; mice scurry over it,

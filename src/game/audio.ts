@@ -24,6 +24,10 @@ export const SOUNDS = {
   king: { path: 'audio/king-laugh.mp3', notes: [230, 170, 0, 205, 145, 0, 170, 110], beat: .075, gain: 1, wave: 'triangle' },
   /** A trophy: a quick bright arpeggio that rings like a chord. */
   trophy: { notes: [1047, 1319, 1568, 2093], beat: .045, gain: 1, wave: 'triangle' },
+  'musicbox-jingle-bells': { path: 'audio/musicbox_jingle_bells.mp3', notes: [659, 659, 659, 0, 659, 659, 659, 0], beat: .25, gain: 1, wave: 'sine', music: true },
+  'musicbox-we-wish': { path: 'audio/musicbox_we_wish.mp3', notes: [392, 523, 523, 587, 523, 494, 440, 440], beat: .3, gain: 1, wave: 'sine', music: true },
+  'musicbox-deck-halls': { path: 'audio/musicbox_deck_halls.mp3', notes: [587, 523, 494, 440, 392, 440, 494, 392], beat: .3, gain: 1, wave: 'sine', music: true },
+  'musicbox-silent-night': { path: 'audio/musicbox_silent_night.mp3', notes: [392, 440, 392, 330, 0, 392, 440, 392], beat: .45, gain: 1, wave: 'sine', music: true },
   win: { path: 'audio/win.mp3', notes: [523, 659, 784, 1047], beat: .16, gain: 1, wave: 'sine' },
 } as const satisfies Record<string, SoundSpec>;
 
@@ -33,6 +37,9 @@ const BUS_LEVEL = { music: .7, effects: 1 };
 const PLACEHOLDER_LEVEL = { music: .07, effects: .12 };
 
 export type SoundId = keyof typeof SOUNDS;
+
+/** What the music box plays, in turn; after the last tune the workshop's own music comes back. */
+export const MUSIC_BOX_TUNES: readonly SoundId[] = ['musicbox-jingle-bells', 'musicbox-we-wish', 'musicbox-deck-halls', 'musicbox-silent-night'];
 
 export class GameAudio {
   private context: AudioContext | null = null;
@@ -70,6 +77,21 @@ export class GameAudio {
 
   setPaused(paused: boolean) {
     if (this.context) void (paused ? this.context.suspend() : this.context.resume()).catch(() => {});
+  }
+
+  /** The shift's own music: the workshop tune, or whichever the music box is playing. The King's theme interrupts it. */
+  workshopTrack: SoundId = 'music-workshop';
+
+  /** The music box's next tune becomes the shift's music; after its last tune the workshop music returns. */
+  nextTune() {
+    const next = MUSIC_BOX_TUNES[MUSIC_BOX_TUNES.indexOf(this.workshopTrack) + 1];
+    this.workshopTrack = next ?? 'music-workshop';
+    this.playMusic(this.workshopTrack);
+  }
+
+  /** Whether a music box tune is what plays right now. */
+  get musicBoxPlaying() {
+    return this.track !== null && MUSIC_BOX_TUNES.includes(this.track);
   }
 
   playMusic(id: SoundId) {

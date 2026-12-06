@@ -6,7 +6,7 @@ import type { World, WorldEvent } from '../../sim/types';
 import type { UpgradeId } from '../../sim/upgrades';
 import { chooseUpgrade, createWorld, finishFinale, stepWorld, type SessionOptions } from '../../sim/world';
 import type { GameAudio } from '../audio';
-import { nextGoal, type Goal } from '../goals';
+import { atMusicBox, nextGoal, type Goal } from '../goals';
 import { Controls } from '../input/Controls';
 import type { Bindings } from '../input/bindings';
 import { layoutsFor } from '../input/keyboard';
@@ -77,6 +77,8 @@ export class Play extends Phaser.Scene {
     const layouts = layoutsFor(world.players.length as 1 | 2, this.bindings);
     this.controls = new Controls(this, layouts);
     this.host.hud.show(this.host.stageLabel(world), layouts, world.players.length > 1);
+    // Each shift starts with the workshop's own music; the music box can change it for the shift.
+    this.host.audio.workshopTrack = 'music-workshop';
     this.host.audio.playMusic('music-workshop');
     const resumed = () => { this.controls.reset(); this.clock.carry = 0; };
     this.events.on(Phaser.Scenes.Events.RESUME, resumed);
@@ -110,6 +112,8 @@ export class Play extends Phaser.Scene {
     const inputs = this.controls.read();
     if (this.finale?.playing && inputs.some(input => input.action)) this.finale.skip();
     const before = { stage: world.stage, phase: world.phase };
+    // The music box is no station of the factory: winding it only changes the music.
+    if (world.players.some((player, i) => inputs[i]?.action && atMusicBox(world, player))) this.host.audio.nextTune();
     const events = stepWorld(world, inputs);
     this.effects.play(events, world);
     if (events.length) this.host.observe(events, world);
@@ -145,6 +149,7 @@ export class Play extends Phaser.Scene {
     this.goals = world.players.map(player => nextGoal(world, player));
     const hints = this.host.hints() || world.tutorial;
     this.hall.sync(world);
+    this.hall.spinMusicBox(this.host.audio.musicBoxPlaying);
     this.snow.sync(world, id => (id === this.controls.mouseAimer ? this.controls.pointerInWorld() : null));
     this.actors.sync(world);
     const cutscene = Boolean(this.finale?.playing);
