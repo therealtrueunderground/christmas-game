@@ -1,7 +1,7 @@
 ﻿// The Mouse King. He pulls the drive lever, then charges the nearest Nutcracker.
 // A charge that runs into a drift or onto ice knocks him down; only a big snowball hurts him while he is down.
 import { BELT_SOLIDS, DRIVE, FLOOR, FURNITURE, LEVER, THRONE } from '../config/hall';
-import { add, distance, firstContact, moved, scale, sub, unit, type Point } from './geometry';
+import { add, distance, firstContact, overlaps, scale, slid, sub, unit, type Point } from './geometry';
 import { buildGrid, findPath } from './nav';
 import { breakCombo, POINTS, scoreSuccess } from './scoring';
 import { BIG_BALL, driftShapes, surfaceAt } from './snow';
@@ -79,17 +79,20 @@ export function tickKing(world: World, events: WorldEvent[]) {
 }
 
 function walk(world: World, king: King, goal: Point, events: WorldEvent[]) {
+  // A drift that landed on the King does not hold him; he walks out of it.
+  const drifts = driftShapes(world).filter(drift => !overlaps(king, KING_RADIUS, drift));
   if (--king.repath <= 0 || !king.path.length) {
-    king.path = findPath(grid, king, goal, driftShapes(world)) ?? [];
+    king.path = findPath(grid, king, goal, drifts) ?? [];
     king.repath = 40;
   }
   const next = king.path[0];
   if (!next) return;
   const step = scale(unit(sub(next, king)), Math.min(WALK, distance(king, next)));
-  const result = moved(king, step, KING_RADIUS, FLOOR, [...solids, ...driftShapes(world)]);
+  const before = { x: king.x, y: king.y };
+  const result = slid(king, step, KING_RADIUS, FLOOR, [...solids, ...drifts]);
   king.x = result.pos.x; king.y = result.pos.y;
   if (Math.abs(step.x) > .1) king.facing = step.x < 0 ? -1 : 1;
-  if (result.hit) king.repath = 0;
+  if (result.hit && distance(before, king) < WALK / 2) king.repath = 0;
   else if (distance(king, next) < 1) king.path.shift();
   if (king.timer % STEP_EVERY === 0) events.push({ kind: 'king-step', at: { x: king.x, y: king.y } });
 }

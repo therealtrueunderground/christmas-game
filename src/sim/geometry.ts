@@ -73,6 +73,17 @@ export function moved(from: Point, delta: Point, radius: number, bounds: Box, ob
   return { pos: along(from, delta, hit?.fraction ?? 1), hit };
 }
 
+/** Like `moved`, but what is left of the step after a bump slides along the obstacle instead of being lost. */
+export function slid(from: Point, delta: Point, radius: number, bounds: Box, obstacles: readonly Shape[]) {
+  const first = moved(from, delta, radius, bounds, obstacles);
+  if (!first.hit) return first;
+  const n = first.hit.normal;
+  const rest = scale(delta, 1 - first.hit.fraction);
+  const across = dot(rest, n);
+  const second = moved(first.pos, { x: rest.x - n.x * across, y: rest.y - n.y * across }, radius, bounds, obstacles);
+  return { pos: second.pos, hit: first.hit };
+}
+
 export function segmentDistance(p: Point, a: Point, b: Point) {
   const d = sub(b, a);
   const t = clamp(dot(sub(p, a), d) / (dot(d, d) || 1), 0, 1);
