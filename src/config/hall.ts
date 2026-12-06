@@ -55,6 +55,14 @@ export const BELT_SOLIDS: readonly Box[] = [
 ];
 export const BELT_FLOW: readonly Point[] = [{ x: 0, y: 1 }, { x: 1, y: 0 }, { x: 1, y: 0 }, { x: 0, y: -1 }];
 
+/** The moving belt surface, tiled over each straight part (the artist's fx/belt.json). It runs along BELT_FLOW. */
+export const BELT_TILES = [
+  { key: 'belt-left', x: 414, y: 594, width: 45, height: 261, flow: { x: 0, y: 1 } },
+  { key: 'belt-bottom-a', x: 471, y: 867, width: 225, height: 39, flow: { x: 1, y: 0 } },
+  { key: 'belt-bottom-b', x: 819, y: 867, width: 630, height: 39, flow: { x: 1, y: 0 } },
+  { key: 'belt-right', x: 1464, y: 603, width: 48, height: 252, flow: { x: 0, y: -1 } },
+] as const;
+
 /** The drive sits on the floor next to the boiler (ours: the art has no drive painted). */
 export const DRIVE: Circle = { x: 930, y: 1072, radius: 58 };
 export const DRIVE_FOOT: Point = { x: 930, y: 1112 };

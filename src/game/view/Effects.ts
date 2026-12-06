@@ -118,6 +118,7 @@ export class Effects {
         const above = { x: at.x, y: at.y - 55 };
         this.sparks.explode(e.perfect ? 24 : 12, at.x, at.y - 60);
         this.audio.cue('pack-done');
+        this.hall.wrapped();
         if (e.points) this.points(above, e.points, e.combo); else this.popup(above, t('pop.wrapped'), WHITE, 28);
         break;
       }

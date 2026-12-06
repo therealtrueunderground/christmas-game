@@ -13,6 +13,10 @@ const IMAGES = {
   garland: 'env/garland_front.png',
   'window-snow': 'env/window_snow_front.png',
   'thanks-card': 'ui/thanks_card.png',
+  'belt-left': 'fx/belt_left.png',
+  'belt-bottom-a': 'fx/belt_bottom_a.png',
+  'belt-bottom-b': 'fx/belt_bottom_b.png',
+  'belt-right': 'fx/belt_right.png',
   'drive-running': 'props/drive_normal.png',
   'drive-hot': 'props/drive_hot.png',
   'drive-cooled': 'props/drive_frozen.png',
@@ -62,6 +66,9 @@ const SHEETS = {
   'nutcracker-emotions': ['chars/nutcracker_emotions.png', 160],
   'ballerina-emotions': ['chars/ballerina_emotions.png', 160],
   'ayaz-sleigh': ['chars/ayaz_sleigh.png', 384, 156],
+  hammer: ['fx/hammer.png', 72],
+  'hammer-spark': ['fx/hammer_spark.png', 30],
+  'gift-build': ['fx/gift_build.png', 72],
   'ayaz-sleigh-far': ['chars/ayaz_sleigh_far.png', 192, 81],
   thief: ['chars/mouse_thief.png', 96],
   saboteur: ['chars/mouse_saboteur.png', 96],
@@ -82,6 +89,10 @@ export const FRAME = {
   saboteur: { stepA: 0, stepB: 1, stun: 2 },
   king: { walkA: 0, walkB: 1, lever: 2, stun: 3 },
   client: { wait: 0, happy: 1 },
+  /** gift_build.png: empty box, toy inside, lid, ribbon, bow with sparks. */
+  giftBuild: { toyIn: 1, lid: 2, ribbon: 3, bow: 4 },
+  /** The hammer comes down on the toy in this frame of hammer.png. */
+  hammerImpact: 2,
 } as const;
 
 export const toyKey = (toy: Toy) => `toy-${toy}` as const;
@@ -132,6 +143,8 @@ export function createAnimations(scene: Phaser.Scene) {
   make('nutcracker-joy', 'nutcracker-emotions', [0, 1], 4);
   make('ballerina-joy', 'ballerina-emotions', [0, 1], 4);
   make('ayaz-sleigh', 'ayaz-sleigh', [0, 1, 2, 3], 8);
+  make('hammer', 'hammer', [0, 1, 2, 3], 10);
+  if (!anims.exists('hammer-spark')) anims.create({ key: 'hammer-spark', frames: anims.generateFrameNumbers('hammer-spark', { frames: [0, 1, 2] }), frameRate: 16, hideOnComplete: true });
   make('ayaz-sleigh-far', 'ayaz-sleigh-far', [0, 1, 2, 3], 8);
   make('nutcracker-push', 'nutcracker-push', [0, 1, 2, 3], 8);
   make('thief-run', 'thief', [FRAME.thief.runA, FRAME.thief.runB], 10);
