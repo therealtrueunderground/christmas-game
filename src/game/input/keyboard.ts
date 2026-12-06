@@ -38,15 +38,19 @@ export class KeyState {
   private readonly pressed = new Set<string>();
   private readonly abort = new AbortController();
 
-  constructor(private readonly gameKeys: ReadonlySet<string>) {
+  constructor(private readonly gameKeys: ReadonlySet<string>, onKey: (code: string) => void) {
     const signal = this.abort.signal;
     window.addEventListener('keydown', event => {
+      onKey(event.code);
       if (!this.gameKeys.has(event.code) || event.altKey || event.ctrlKey || event.metaKey) return;
       event.preventDefault();
       if (!event.repeat) this.pressed.add(event.code);
       this.down.add(event.code);
     }, { signal });
-    window.addEventListener('keyup', event => this.down.delete(event.code), { signal });
+    window.addEventListener('keyup', event => {
+      this.down.delete(event.code);
+      onKey(event.code);
+    }, { signal });
     window.addEventListener('blur', () => this.clear(), { signal });
   }
 

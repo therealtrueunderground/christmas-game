@@ -9,7 +9,7 @@ export class TouchPad {
   private readonly thumb: HTMLElement;
   private readonly abort = new AbortController();
 
-  constructor(private readonly root: HTMLElement) {
+  constructor(private readonly root: HTMLElement, onSnowInput: () => void) {
     root.hidden = false;
     const stick = root.querySelector<HTMLElement>('.touch-stick')!;
     const thumb = this.thumb = root.querySelector<HTMLElement>('.touch-thumb')!;
@@ -43,8 +43,18 @@ export class TouchPad {
     stick.addEventListener('lostpointercapture', release, { signal });
 
     action.addEventListener('pointerdown', event => { event.preventDefault(); this.actionPressed = true; }, { signal });
-    snow.addEventListener('pointerdown', event => { event.preventDefault(); this.snowHeld = true; snow.setPointerCapture(event.pointerId); }, { signal });
-    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) snow.addEventListener(type, () => { this.snowHeld = false; }, { signal });
+    snow.addEventListener('pointerdown', event => {
+      event.preventDefault();
+      this.snowHeld = true;
+      onSnowInput();
+      snow.setPointerCapture(event.pointerId);
+    }, { signal });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
+      snow.addEventListener(type, () => {
+        this.snowHeld = false;
+        onSnowInput();
+      }, { signal });
+    }
     window.addEventListener('resize', () => this.reset(), { signal });
   }
 
