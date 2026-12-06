@@ -89,6 +89,7 @@ export const kk: Strings = {
   'rotate.text': 'Телефонды көлденең бұр',
 
   'credits.title': 'Авторлар',
+  'credits.team': 'Жасаған команда',
   'credits.text': 'Ойын рождестволық хакатонда жасалды. Код — Phaser 3 және TypeScript. Графика — команданың пиксельдік жиынтығы. Қаріп — Tiny5 (SIL OFL). Дыбыстар — Kenney және OpenGameArt авторлары (CC0). Музыка: Kevin MacLeod (incompetech.com), «Jingle Bells 3», «Holiday Weasel», Creative Commons: By Attribution 4.0 лицензиясы. Толық тізім — README-де.',
 
   'pause.title': 'Үзіліс',

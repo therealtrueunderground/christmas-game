@@ -88,6 +88,7 @@ export const ru = {
   'rotate.text': 'Поверни телефон горизонтально',
 
   'credits.title': 'Авторы',
+  'credits.team': 'Сделано командой',
   'credits.text': 'Игра сделана на рождественском хакатоне. Код — Phaser 3 и TypeScript. Графика — пиксельный набор команды. Шрифт Tiny5 (SIL OFL). Звуки — Kenney и авторы OpenGameArt (CC0). Музыка: «Jingle Bells 3», «Holiday Weasel» Kevin MacLeod (incompetech.com), лицензия Creative Commons: By Attribution 4.0. Полный список — в README.',
 
   'pause.title': 'Пауза',

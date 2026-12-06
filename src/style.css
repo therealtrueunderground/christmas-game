@@ -400,6 +400,25 @@ ol.records .empty { list-style: none; color: var(--muted); }
 .binding-key:active { padding-top: 0; }
 #binding-note { min-height: 1.35em; margin: calc(var(--u) * .6) 0 0; text-align: center; }
 
+/* ---- Credits ----------------------------------------------------------------------------- */
+
+.team { display: grid; justify-items: center; gap: calc(var(--u) * .4); margin: calc(var(--u) * .6) 0 calc(var(--u) * 2); text-align: center; }
+.team small { color: var(--muted); font-size: calc(var(--u) * 1.5); letter-spacing: .06em; }
+.team-name { color: var(--gold); font-size: calc(var(--u) * 5); line-height: 1.1; text-shadow: 0 calc(var(--u) * .3) 0 #4a0f12, 0 0 calc(var(--u) * 2.5) rgba(255, 212, 90, .35); }
+.members { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--u) * 1.6); margin: calc(var(--u) * 1) 0 0; padding: 0; list-style: none; }
+.members li {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * .8);
+  padding: calc(var(--u) * .4) calc(var(--u) * 2.2) calc(var(--u) * .4) calc(var(--u) * 1.4);
+  border: calc(var(--u) * .8) solid transparent;
+  border-image: url("/assets/ui/panel.png") 24 fill / calc(var(--u) * .8);
+  font-size: calc(var(--u) * 2.4);
+  font-weight: bold;
+}
+.members img { width: calc(var(--u) * 2.6); height: calc(var(--u) * 2.6); image-rendering: pixelated; }
+.credits-text { max-width: calc(var(--u) * 62); margin: 0 auto; text-align: center; line-height: 1.45; }
+
 /* ---- Results --------------------------------------------------------------------------- */
 
 .panel.result { display: grid; grid-template-columns: auto 1fr; gap: calc(var(--u) * 3.2); align-items: center; width: min(96%, calc(var(--u) * 88)); }
