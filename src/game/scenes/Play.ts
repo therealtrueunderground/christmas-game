@@ -8,6 +8,7 @@ import { chooseUpgrade, createWorld, finishFinale, stepWorld, type SessionOption
 import type { GameAudio } from '../audio';
 import { nextGoal, type Goal } from '../goals';
 import { Controls } from '../input/Controls';
+import type { Bindings } from '../input/bindings';
 import { layoutsFor } from '../input/keyboard';
 import type { Hud } from '../ui/Hud';
 import { ActorsView } from '../view/ActorsView';
@@ -28,9 +29,10 @@ export type PlayHost = {
   finish: (world: World) => void;
 };
 
-export type PlayData = { options: SessionOptions; host: PlayHost };
+export type PlayData = { options: SessionOptions; host: PlayHost; bindings?: Bindings };
 
 export class Play extends Phaser.Scene {
+  private bindings?: Bindings;
   private world!: World;
   private host!: PlayHost;
   private clock: FrameClock = createFrameClock();
@@ -49,9 +51,10 @@ export class Play extends Phaser.Scene {
     super('play');
   }
 
-  init({ options, host }: PlayData) {
+  init({ options, host, bindings }: PlayData) {
     this.world = createWorld(options);
     this.host = host;
+    this.bindings = bindings;
     this.clock = createFrameClock();
     this.finale = null;
     this.reported = false;
@@ -67,8 +70,9 @@ export class Play extends Phaser.Scene {
     this.actors = new ActorsView(this, world);
     this.markers = new GoalMarkers(this);
     this.effects = new Effects(this, this.host.hud, this.hall, this.host.audio, { hitStop: ms => { this.clock.freeze = Math.max(this.clock.freeze, ms); } });
-    this.controls = new Controls(this, world.players.length as 1 | 2);
-    this.host.hud.show(this.host.stageLabel(world), layoutsFor(world.players.length as 1 | 2), world.players.length > 1);
+    const layouts = layoutsFor(world.players.length as 1 | 2, this.bindings);
+    this.controls = new Controls(this, layouts);
+    this.host.hud.show(this.host.stageLabel(world), layouts, world.players.length > 1);
     this.host.audio.playMusic('music-workshop');
     const resumed = () => { this.controls.reset(); this.clock.carry = 0; };
     this.events.on(Phaser.Scenes.Events.RESUME, resumed);
@@ -77,6 +81,12 @@ export class Play extends Phaser.Scene {
       this.controls.destroy();
     });
     this.draw(0);
+  }
+
+  setBindings(bindings: Bindings) {
+    const layouts = layoutsFor(this.world.players.length as 1 | 2, bindings);
+    this.controls.setLayouts(layouts);
+    this.host.hud.setLayouts(layouts, this.world.players.length > 1);
   }
 
   /** Esc during play: skips the ending, otherwise opens the pause menu. */

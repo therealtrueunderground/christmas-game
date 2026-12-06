@@ -46,11 +46,15 @@ export class Hud {
     this.tickets.clear();
     this.shown.clear();
     this.hearts.replaceChildren(...Array.from({ length: HEARTS }, () => Object.assign(document.createElement('img'), { src: assetUrl('ui/icon_heart.png'), alt: '' })));
+    this.setLayouts(layouts, coop);
+  }
+
+  setLayouts(layouts: readonly KeyLayout[], coop: boolean) {
     this.hints.replaceChildren(...layouts.map((layout, i) => {
       const line = document.createElement('p');
       line.style.setProperty('--player', PLAYER_CSS[i]!);
-      line.dataset.action = keyName(layout.action[0]!);
-      line.dataset.snow = keyName(layout.snow[0]!);
+      line.dataset.action = layout.action[0] ? keyName(layout.action[0]) : t('controls.unbound');
+      line.dataset.snow = layout.snow[0] ? keyName(layout.snow[0]) : t('controls.unbound');
       line.classList.toggle('coop', coop);
       return line;
     }));

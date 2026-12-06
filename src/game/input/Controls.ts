@@ -3,22 +3,21 @@ import type Phaser from 'phaser';
 import type { Point } from '../../sim/geometry';
 import type { PlayerInput } from '../../sim/types';
 import { element } from '../dom';
-import { KeyState, layoutsFor, type KeyLayout } from './keyboard';
+import { KeyState, type KeyLayout } from './keyboard';
 import { TouchPad } from './TouchPad';
 import { touchFirst } from '../device';
 
 export class Controls {
-  private readonly layouts: KeyLayout[];
+  private readonly codes = new Set<string>();
   private readonly keys: KeyState;
   private readonly touch: TouchPad | null;
   private mouseHeld = false;
   /** The first player aims with the cursor only after using the mouse to throw. */
   private mouseAim = false;
 
-  constructor(private readonly scene: Phaser.Scene, players: 1 | 2) {
-    this.layouts = layoutsFor(players);
-    const codes = new Set(this.layouts.flatMap(l => [...l.up, ...l.down, ...l.left, ...l.right, ...l.action, ...l.snow]));
-    this.keys = new KeyState(codes);
+  constructor(private readonly scene: Phaser.Scene, private layouts: KeyLayout[]) {
+    this.keys = new KeyState(this.codes);
+    this.setLayouts(layouts);
 
     const input = scene.input;
     input.mouse?.disableContextMenu();
@@ -29,6 +28,15 @@ export class Controls {
     });
     input.on('pointerup', (pointer: Phaser.Input.Pointer) => { if (!pointer.wasTouch) this.mouseHeld = false; });
     this.touch = touchFirst ? new TouchPad(element('touch')) : null;
+  }
+
+  setLayouts(layouts: KeyLayout[]) {
+    this.layouts = layouts;
+    this.codes.clear();
+    for (const layout of layouts) {
+      for (const code of Object.values(layout).flat()) this.codes.add(code);
+    }
+    this.keys.clear();
   }
 
   read(): PlayerInput[] {

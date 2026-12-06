@@ -64,7 +64,19 @@
           <div class="field"><span data-text="settings.hints"></span><button id="set-hints" type="button" class="toggle"></button></div>
           <div class="field"><span><img class="icon" src="assets/ui/icon_language.png" alt=""><span data-text="settings.language"></span></span><div id="set-language" class="segmented"></div></div>
           <div class="field"><span data-text="settings.fullscreen"></span><button id="set-fullscreen" type="button" class="toggle"></button></div>
-          <div class="row"><button type="button" class="button" data-back data-text="common.back"></button></div>
+          <div class="row"><button id="set-controls" type="button" class="button" data-go="controls" data-text="controls.title"></button><button type="button" class="button" data-back data-text="common.back"></button></div>
+        </div>
+      </section>
+
+      <section id="controls" class="screen keyart dim" hidden>
+        <div class="panel wide">
+          <h2 data-text="controls.title"></h2>
+          <div id="binding-columns"></div>
+          <p id="binding-note" class="note" role="status"></p>
+          <div class="row">
+            <button id="bindings-reset" type="button" class="button" data-text="controls.reset"></button>
+            <button type="button" class="button" data-back data-text="common.back"></button>
+          </div>
         </div>
       </section>
 
@@ -84,10 +96,8 @@
           <p data-text="help.combo"></p>
           <table class="keys keyboard-only">
             <thead><tr><th></th><th data-text="help.player1"></th><th data-text="help.player2"></th></tr></thead>
+            <tbody id="help-bindings"></tbody>
             <tbody>
-              <tr><td data-text="help.move"></td><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></td></tr>
-              <tr><td data-text="help.action"></td><td><kbd>E</kbd></td><td><kbd>Enter</kbd></td></tr>
-              <tr><td data-text="help.throw"></td><td><kbd>Space</kbd></td><td><kbd>Right Shift</kbd> / <kbd>Num0</kbd></td></tr>
               <tr><td data-text="help.pause"></td><td colspan="2"><kbd>Esc</kbd> / <kbd>P</kbd></td></tr>
             </tbody>
           </table>

@@ -1,6 +1,8 @@
 // Key layouts. Two players share one keyboard: the first on the left (WASD), the second on the right (arrows).
 // Alone, either layout controls the Nutcracker.
 
+import type { Bindings } from './bindings';
+
 export type KeyLayout = Readonly<{ up: string[]; down: string[]; left: string[]; right: string[]; action: string[]; snow: string[] }>;
 
 export const LEFT_HANDS: KeyLayout = {
@@ -18,12 +20,13 @@ export const merge = (a: KeyLayout, b: KeyLayout): KeyLayout => ({
   action: [...a.action, ...b.action], snow: [...a.snow, ...b.snow],
 });
 
-export const layoutsFor = (players: 1 | 2): KeyLayout[] => (players === 1 ? [merge(LEFT_HANDS, RIGHT_HANDS)] : [LEFT_HANDS, RIGHT_HANDS]);
+export const layoutsFor = (players: 1 | 2, bindings: Bindings = [LEFT_HANDS, RIGHT_HANDS]): KeyLayout[] =>
+  players === 1 ? [merge(...bindings)] : [...bindings];
 
 /** Short label for a key code, as printed on the key. */
 export function keyName(code: string) {
   const names: Record<string, string> = {
-    Space: 'Space', Enter: 'Enter', NumpadEnter: 'Enter', ShiftRight: 'Shift', Numpad0: 'Num0', Escape: 'Esc',
+    Space: 'Space', Enter: 'Enter', NumpadEnter: 'Num Enter', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', Numpad0: 'Num0', Escape: 'Esc',
     ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→',
   };
   return names[code] ?? code.replace(/^Key/, '');
