@@ -100,3 +100,15 @@ test('mice find a way around furniture', () => {
   expect(path!.length).toBeGreaterThan(1);
   expect(path![path!.length - 1]).toEqual(to);
 });
+
+test('a big snowball rolls on through a line of mice and says so', () => {
+  const world = startedWorld();
+  addMouse(world, { x: 1000, y: 774 }, { role: 'thief', state: 'run' });
+  addMouse(world, { x: 1150, y: 774 }, { role: 'thief', state: 'run' });
+  place(world, { x: 760, y: 760 });
+  world.players[0]!.charge = 40;
+  run(world, 1, { throwHeld: true });
+  const events = run(world, 40, { aim: { x: 1300, y: 760 } });
+  const hits = events.filter(e => e.kind === 'hit-mouse');
+  expect(hits.map(e => e.kind === 'hit-mouse' && [e.mice, e.big])).toEqual([[1, true], [2, true]]);
+});

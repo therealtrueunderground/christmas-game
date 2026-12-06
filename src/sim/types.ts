@@ -94,8 +94,10 @@ export type World = {
 
 export type WorldEvent =
   | { kind: 'roll-start' | 'roll-grow' | 'snow-melt-in-hands' | 'throw' | 'land' | 'steam' | 'freeze' | 'thaw'; at: Point; size?: number }
-  | { kind: 'hit-mouse'; at: Point; points: number; combo: number }
-  | { kind: 'cool-drive'; at: Point; points: number; combo: number }
+  /** `ball`: the snowball's id; `mice`: how many mice it has hit so far, this one included. */
+  | { kind: 'hit-mouse'; at: Point; points: number; combo: number; ball: number; mice: number; big: boolean }
+  /** `mice`: how many mice the snowball hit on its way to the drive; `heat`: how hot the drive was (1 when overheated). */
+  | { kind: 'cool-drive'; at: Point; points: number; combo: number; mice: number; heat: number }
   | { kind: 'overheat' | 'sabotage' | 'slip' | 'mouse-out' | 'toy-dropped' | 'toy-stolen' | 'toy-lost'; at: Point }
   | { kind: 'take-parts' | 'assemble-start' | 'assemble-done' | 'pick-toy'; at: Point; player: 0 | 1 }
   | { kind: 'pack-beat'; at: Point; beat: number; perfect: boolean; player: 0 | 1 }
@@ -107,7 +109,7 @@ export type WorldEvent =
   | { kind: 'order-expired'; at: Point; client: ClientId }
   | { kind: 'combo-lost'; at: Point; count: number }
   | { kind: 'king-enter' | 'king-lever' | 'king-aim' | 'king-step' | 'king-deflect' | 'king-retreat'; at: Point }
-  | { kind: 'king-stunned'; at: Point; points: number; combo: number }
+  | { kind: 'king-stunned'; at: Point; points: number; combo: number; cause: 'drift' | 'ice' }
   | { kind: 'king-hit'; at: Point; points: number; combo: number; left: number }
   | { kind: 'king-defeated'; at: Point; points: number }
   | { kind: 'player-hit'; at: Point; player: 0 | 1 }

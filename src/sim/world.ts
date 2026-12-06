@@ -87,10 +87,10 @@ export function stepWorld(world: World, inputs: readonly PlayerInput[]): WorldEv
       if (!mouse) return false;
       stunMouse(world, mouse, ball.heading, events);
       const { points, combo } = scoreSuccess(world, POINTS.hitMouse);
-      events.push({ kind: 'hit-mouse', at, points, combo });
+      events.push({ kind: 'hit-mouse', at, points, combo, ball: ball.id, mice: ball.hits.length, big: ball.radius >= BIG_BALL });
       return ball.radius < BIG_BALL;
     },
-    driveHit: ball => coolDrive(world, ball.pos, events),
+    driveHit: ball => coolDrive(world, ball.pos, events, ball.hits.length),
   });
   if (world.phase === 'loot') {
     tickLoot(world, events);
@@ -172,7 +172,7 @@ export function aimFor(world: World, player: Player, aim: Point | null): Point {
 
 export function aimTargets(world: World): Point[] {
   const targets: Point[] = targetableMice(world).map(m => ({ x: m.x, y: m.y - MOUSE_BODY }));
-  if (world.drive.mode === 'hot' || world.drive.heat > .55) targets.push(DRIVE);
+  if (world.drive.mode === 'hot' || world.drive.heat > DRIVE_WARM) targets.push(DRIVE);
   if (kingActive(world.king)) targets.push({ x: world.king.x, y: world.king.y - KING_BODY });
   return targets;
 }
@@ -180,6 +180,8 @@ export function aimTargets(world: World): Point[] {
 // ---- Drive ------------------------------------------------------------------
 
 export const COOLED_TICKS = seconds(5);
+/** From this heat on the drive counts as overheating: snowballs home in on it. */
+export const DRIVE_WARM = .55;
 
 function tickDrive(world: World, events: WorldEvent[]) {
   const drive = world.drive;
@@ -196,13 +198,14 @@ function tickDrive(world: World, events: WorldEvent[]) {
   }
 }
 
-function coolDrive(world: World, at: Point, events: WorldEvent[]) {
+function coolDrive(world: World, at: Point, events: WorldEvent[], mice: number) {
   const drive = world.drive;
   const wasHot = drive.mode === 'hot';
+  const heat = drive.mode === 'cooled' ? 0 : drive.heat;
   drive.mode = 'cooled'; drive.heat = 0; drive.cooledFor = COOLED_TICKS;
   for (const mouse of world.mice) if (mouse.role === 'saboteur' && mouse.state === 'work') stunMouse(world, mouse, { x: -1, y: 0 }, events);
   const { points, combo } = scoreSuccess(world, wasHot ? POINTS.coolHotDrive : POINTS.coolDrive);
-  events.push({ kind: 'cool-drive', at, points, combo });
+  events.push({ kind: 'cool-drive', at, points, combo, mice, heat });
 }
 
 // ---- Timers, waves and endings --------------------------------------------

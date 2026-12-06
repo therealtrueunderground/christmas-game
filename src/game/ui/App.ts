@@ -2,9 +2,9 @@
 import type Phaser from 'phaser';
 import { DIFFICULTIES, LEVELS, levelById, type Difficulty, type LevelId } from '../../config/modes';
 import { COMBO_CAP, starsFor } from '../../sim/scoring';
-import type { World } from '../../sim/types';
+import { GOLD_TOYS, type World, type WorldEvent } from '../../sim/types';
 import type { UpgradeId } from '../../sim/upgrades';
-import type { SessionOptions } from '../../sim/world';
+import { HEARTS, type SessionOptions } from '../../sim/world';
 import { LANGUAGES, languageName, setLanguage, t, type StringKey } from '../../i18n';
 import { assetUrl } from '../assets';
 import { GameAudio } from '../audio';
@@ -16,11 +16,21 @@ import { levelUnlocked, readRecords, saveEndless, saveLevel } from '../records';
 import type { Play, PlayHost } from '../scenes/Play';
 import { readSettings, saveSettings, type Settings } from '../settings';
 import { Hud } from './Hud';
+import { drawCard, rankFor, shareCard, type CardData } from './shareCard';
+import { Toasts } from './Toasts';
+import { readTrophies, saveTrophies, SECRET, STYLES, TROPHIES, TROPHY_ICONS, TrophyTracker, earned, unlockedCount, wearing, type Style, type TrophyData } from '../trophies';
+import { crownPicture } from '../view/crown';
 import { android, keepScreenOn, minimizeApp, nativeApp } from '../native';
 import { menuBack } from '../input/menuBack';
 import { touchFirst } from '../device';
 
-type ScreenId = 'loading' | 'menu' | 'setup' | 'settings' | 'controls' | 'help' | 'credits' | 'records' | 'pause' | 'upgrade' | 'result';
+type ScreenId = 'loading' | 'menu' | 'setup' | 'settings' | 'controls' | 'help' | 'credits' | 'records' | 'trophies' | 'pause' | 'upgrade' | 'result';
+
+/** The picture standing for each earned look. */
+const STYLE_ICONS: Record<Style, () => string> = {
+  goldenSnow: () => assetUrl('fx/snowball.png'),
+  crown: () => crownPicture(),
+};
 
 const playerLabel = (player: BindingPlayer) => t(player === 0 ? 'help.player1' : 'help.player2');
 
@@ -57,6 +67,11 @@ export class App {
   private readonly host: PlayHost;
   private readonly nativeBack = menuBack(() => { this.clearBackHint(); minimizeApp(); });
   private backTimer = 0;
+  private readonly toasts = new Toasts();
+  private readonly trophies: TrophyData = readTrophies();
+  private tracker: TrophyTracker | null = null;
+  /** What the result card shows; kept until the next shift starts. */
+  private card: CardData | null = null;
 
   constructor(private readonly game: Phaser.Game) {
     setLanguage(this.settings.language);
@@ -71,6 +86,8 @@ export class App {
       pause: () => this.pause(),
       upgrade: (choices, wave, choose) => this.offerUpgrade(choices, wave, choose),
       finish: world => this.showResult(world),
+      observe: (events, world) => this.observe(events, world),
+      looks: () => ({ goldenSnow: wearing(this.trophies, 'goldenSnow'), crown: wearing(this.trophies, 'crown') }),
     };
     this.bindButtons();
     window.addEventListener('keydown', event => this.captureBinding(event), { capture: true });
@@ -141,6 +158,7 @@ export class App {
     if (id === 'controls') this.drawBindings();
     if (id === 'help') this.drawHelpBindings();
     if (id === 'records') this.drawRecords();
+    if (id === 'trophies') this.drawTrophies();
     const screen = element(id);
     screen.hidden = false;
     // preventScroll: a long panel (help, records) opens at its top, not scrolled to the focused button.
@@ -210,6 +228,7 @@ export class App {
     element('pause-menu').addEventListener('click', () => this.toMenu());
     element('hud-pause').addEventListener('click', () => this.pause());
     element('result-again').addEventListener('click', () => this.restart());
+    element('result-share').addEventListener('click', () => void this.share());
     element('result-menu').addEventListener('click', () => this.toMenu());
     element('result-next').addEventListener('click', () => {
       const next = this.nextLevel();
@@ -409,6 +428,101 @@ export class App {
       : `<li class="empty">${t('records.empty')}</li>`;
   }
 
+  // ---- Trophies -------------------------------------------------------------------
+
+  private drawTrophies() {
+    const data = this.trophies;
+    element('trophies-count').textContent = t('trophies.count', { n: unlockedCount(data), total: TROPHIES.length });
+    element('trophies-list').replaceChildren(...TROPHIES.map(id => {
+      const open = Boolean(data.unlocked[id]);
+      const hidden = !open && SECRET.has(id);
+      const item = document.createElement('li');
+      item.className = `trophy${open ? ' open' : ''}`;
+      const picture = document.createElement(hidden ? 'span' : 'img');
+      if (picture instanceof HTMLImageElement) { picture.src = assetUrl(TROPHY_ICONS[id]); picture.alt = ''; } else picture.textContent = '?';
+      picture.classList.add('trophy-icon');
+      const words = document.createElement('div');
+      const name = document.createElement('b');
+      name.textContent = hidden ? t('trophies.secret') : t(`trophy.${id}`);
+      const text = document.createElement('small');
+      text.textContent = hidden ? t('trophies.secret.text') : t(`trophy.${id}.text`);
+      words.append(name, text);
+      if (id === 'keeper' && !open) {
+        const progress = document.createElement('small');
+        progress.className = 'trophy-progress';
+        progress.textContent = t('trophies.keeper.progress', { n: data.gold.length });
+        words.append(progress);
+      }
+      item.append(picture, words);
+      return item;
+    }));
+    element('trophies-styles').replaceChildren(...STYLES.map(style => {
+      const row = document.createElement('div');
+      row.className = 'field style';
+      const picture = document.createElement('img');
+      picture.src = STYLE_ICONS[style]();
+      picture.alt = '';
+      const words = document.createElement('div');
+      const name = document.createElement('b');
+      name.textContent = t(`style.${style}`);
+      const text = document.createElement('small');
+      text.textContent = earned(data, style) ? t(`style.${style}.text`) : t(`style.${style}.lock`);
+      words.append(name, text);
+      row.classList.toggle('locked', !earned(data, style));
+      if (!earned(data, style)) {
+        const tag = document.createElement('span');
+        tag.className = 'tag';
+        tag.textContent = t('trophies.locked');
+        row.append(picture, words, tag);
+        return row;
+      }
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.id = `style-${style}`;
+      toggle.className = 'toggle';
+      const on = data.wearing[style];
+      toggle.setAttribute('aria-pressed', String(on));
+      toggle.setAttribute('aria-label', `${t(`style.${style}`)}: ${t(on ? 'settings.on' : 'settings.off')}`);
+      toggle.textContent = t(on ? 'settings.on' : 'settings.off');
+      toggle.onclick = () => {
+        data.wearing[style] = !data.wearing[style];
+        saveTrophies(data);
+        this.drawTrophies();
+        element(toggle.id).focus({ preventScroll: true });
+      };
+      row.append(picture, words, toggle);
+      return row;
+    }));
+  }
+
+  /** Each step's events: unlocked trophies and earned looks pop up in the corner with a chime. */
+  private observe(events: readonly WorldEvent[], world: World) {
+    const found = this.tracker?.observe(events, world);
+    if (!found) return;
+    for (const id of found.trophies) {
+      this.audio.cue('trophy');
+      this.toasts.show(assetUrl(TROPHY_ICONS[id]), t('trophies.toast'), t(`trophy.${id}`));
+    }
+    for (const style of found.rewards) this.toasts.show(STYLE_ICONS[style](), t('trophies.reward'), t(`style.${style}`));
+  }
+
+  private async share() {
+    const button = element<HTMLButtonElement>('result-share');
+    const note = element('result-share-note');
+    if (!this.card || button.disabled) return;
+    button.disabled = true;
+    note.textContent = '';
+    try {
+      const canvas = await drawCard(this.card);
+      const outcome = await shareCard(canvas, `nutcracker-${this.card.rank}-${Date.now()}.png`);
+      if (outcome === 'saved') note.textContent = t('card.saved');
+    } catch {
+      note.textContent = t('card.failed');
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   // ---- A round ----------------------------------------------------------------------
 
   private playScene() {
@@ -421,6 +535,8 @@ export class App {
 
   private start(options: SessionOptions) {
     this.current = { ...options, seed: Math.floor(Math.random() * 2 ** 31) };
+    this.tracker = new TrophyTracker(this.trophies);
+    this.card = null;
     this.closeAll();
     this.hud.setPaused(false);
     this.audio.setPaused(false);
@@ -517,6 +633,19 @@ export class App {
     element('result-stats').innerHTML = stats.map(([key, value]) => `<dt>${t(key)}</dt><dd>${value}</dd>`).join('');
     element('result-record').textContent = record;
     element('result-next').hidden = !(won && this.nextLevel());
+    const campaign = world.mode.kind === 'campaign';
+    this.card = {
+      rank: rankFor({ campaign, won, stars, heartsLost: HEARTS - world.integrity, wave: world.wave }),
+      won,
+      title: t(title),
+      subtitle: world.mode.kind === 'campaign' ? t(`level.${world.mode.level}`) : t('hud.wave', { wave: world.wave }),
+      stars: campaign ? stars : null,
+      stats: stats.map(([key, value]) => [t(key), value] as [string, string]),
+      toysSaved: new Set(GOLD_TOYS.filter(toy => this.tracker?.goldThisShift.has(toy))),
+      trophies: { ...this.trophies.unlocked },
+      newTrophies: [...this.tracker?.unlockedThisShift ?? []],
+    };
+    element('result-share-note').textContent = '';
     this.open('result');
   }
 }

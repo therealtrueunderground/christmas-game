@@ -33,7 +33,10 @@
           <nav class="menu-buttons">
             <button type="button" class="button big" data-go="campaign" data-text="menu.campaign"></button>
             <button type="button" class="button big" data-go="endless" data-text="menu.endless"></button>
-            <button type="button" class="button" data-go="records" data-text="menu.records"></button>
+            <div class="menu-pair">
+              <button type="button" class="button" data-go="records" data-text="menu.records"></button>
+              <button type="button" class="button" data-go="trophies" data-text="menu.trophies"></button>
+            </div>
             <button type="button" class="button" data-go="settings" data-text="menu.settings"></button>
             <button type="button" class="button" data-go="help" data-text="menu.help"></button>
             <button type="button" class="button" data-go="credits" data-text="menu.credits"></button>
@@ -142,6 +145,17 @@
         </div>
       </section>
 
+      <section id="trophies" class="screen keyart dim" hidden>
+        <div class="panel wide scroll">
+          <h2 data-text="trophies.title"></h2>
+          <p id="trophies-count" class="lead"></p>
+          <ul id="trophies-list" class="trophies"></ul>
+          <h3 data-text="trophies.rewards"></h3>
+          <div id="trophies-styles" class="styles"></div>
+          <div class="row"><button type="button" class="button" data-back data-text="common.back"></button></div>
+        </div>
+      </section>
+
       <section id="hud" hidden>
         <div id="hud-orders" class="orders"></div>
         <div class="hud-corner right">
@@ -200,7 +214,9 @@
               <button id="result-again" type="button" class="button" data-text="result.again"></button>
               <button id="result-next" type="button" class="button big" data-text="result.next"></button>
               <button id="result-menu" type="button" class="button" data-text="result.menu"></button>
+              <button id="result-share" type="button" class="button share" data-text="result.share"></button>
             </nav>
+            <p id="result-share-note" class="note" role="status"></p>
           </div>
         </div>
       </section>
@@ -208,6 +224,8 @@
       <section id="rotate" class="screen keyart" aria-live="polite">
         <div class="panel narrow"><p class="lead" data-text="rotate.text"></p></div>
       </section>
+
+      <div id="toasts" class="toasts" aria-live="polite"></div>
 
       <noscript>Ойнау үшін JavaScript қос · Для игры нужен JavaScript · JavaScript is required to play</noscript>
     </main>

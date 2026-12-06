@@ -22,6 +22,8 @@ export const SOUNDS = {
   deliver: { path: 'audio/deliver.mp3', notes: [390, 495, 580, 780], beat: .115, gain: 1, wave: 'triangle' },
   fail: { path: 'audio/fail.mp3', notes: [330, 262, 196], beat: .14, gain: .9, wave: 'triangle' },
   king: { path: 'audio/king-laugh.mp3', notes: [230, 170, 0, 205, 145, 0, 170, 110], beat: .075, gain: 1, wave: 'triangle' },
+  /** A trophy: a quick bright arpeggio that rings like a chord. */
+  trophy: { notes: [1047, 1319, 1568, 2093], beat: .045, gain: 1, wave: 'triangle' },
   win: { path: 'audio/win.mp3', notes: [523, 659, 784, 1047], beat: .16, gain: 1, wave: 'sine' },
 } as const satisfies Record<string, SoundSpec>;
 
