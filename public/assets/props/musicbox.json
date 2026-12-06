@@ -1,0 +1,8 @@
+{
+  "musicbox_spin.png": {"frame": [192, 240], "frames": 12, "loop": true, "fps": 8,
+    "place_feet": {"x": 620, "y": 1245}, "origin": [0.5, 1],
+    "solid": {"x": 540, "y": 1175, "w": 160, "h": 70},
+    "interact": {"x": 620, "y": 1200, "reach": 120},
+    "note": "стоит у края ковра под ёлкой, ниже мостика; по нажатию — следующий трек"},
+  "tracks": ["audio/musicbox_jingle_bells.mp3", "audio/musicbox_we_wish.mp3", "audio/musicbox_deck_halls.mp3", "audio/musicbox_silent_night.mp3"]
+}
