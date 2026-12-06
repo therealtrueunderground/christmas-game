@@ -546,7 +546,10 @@ ol.records .empty { list-style: none; color: var(--muted); }
 /* Touch buttons are the artist's square buttons, a little see-through so the hall shows. */
 .touch-button { position: absolute; display: grid; place-items: center; width: 110px; height: 110px; padding: 0; border: 18px solid transparent; border-image: url("/assets/ui/button_square_normal.png") 18 fill / 18px round; background: none; opacity: .9; pointer-events: auto; touch-action: none; image-rendering: pixelated; }
 .touch-button:active { border-image-source: url("/assets/ui/button_square_pressed.png"); }
-.touch-button img { width: 120%; max-width: none; }
+/* The icon is wider than the button, so it is centred by hand: in the grid it stretched the row and
+   sank. The button's face sits 3.5px above the middle of its frame and drops 6px when pressed. */
+.touch-button img { position: absolute; left: 50%; top: 50%; width: 120%; max-width: none; transform: translate(-50%, calc(-50% - 3.5px)); }
+.touch-button:active img { transform: translate(-50%, calc(-50% + 2.5px)); }
 .touch-button.snow { right: 4%; bottom: 6%; }
 .touch-button.action { right: calc(4% + 130px); bottom: 14%; }
 
