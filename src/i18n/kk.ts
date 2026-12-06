@@ -4,6 +4,7 @@ import type { Strings } from './ru';
 export const kk: Strings = {
   'language.name': 'Қазақша',
   'game.title': 'Щелкунчик және сыйлықтар фабрикасы',
+  'game.shortTitle': 'Щелкунчик',
   'game.tagline': 'Қар домалат, тышқандарды соқ, сыйлық тарат — Тышқан патшасын жең.',
 
   'loading.text': 'Шеберхана ауысымға дайындалып жатыр…',

@@ -6,7 +6,7 @@
 
 ![Phaser 3](https://img.shields.io/badge/Phaser-3.90-c8342c?style=flat-square) ![TypeScript](https://img.shields.io/badge/TypeScript-5.9-1d1426?style=flat-square&logo=typescript&logoColor=ffd45a) ![Платформы](https://img.shields.io/badge/браузер_·_Android-игра-ffd45a?style=flat-square) ![Языки](https://img.shields.io/badge/қазақша_·_русский_·_English-3_языка-7bd36a?style=flat-square)
 
-**[Запустить](#как-запустить)** · **[Скачать APK](https://github.com/therealtrueunderground/christmas-game/releases/latest)**
+**[Играть в браузере](https://therealtrueunderground.github.io/christmas-game/)** · **[Запустить у себя](#как-запустить)** · **[Скачать APK](https://github.com/therealtrueunderground/christmas-game/releases/latest)**
 
 <img src=".github/readme/gameplay.webp" alt="Уровень «Мышиный Король» вдвоём: красный Щелкунчик катает ком, синий идёт к столу, Король заносит меч, на полу лужа и лёд" width="860">
 
@@ -37,6 +37,8 @@
 
 ## Как запустить
 
+**В браузере** — [therealtrueunderground.github.io/christmas-game/](https://therealtrueunderground.github.io/christmas-game/), ничего ставить не нужно. Игра сама выкладывается туда после каждого слияния в `main`. На телефоне её можно добавить на домашний экран (в Safari: «Поделиться» → «На экран „Домой“»), тогда она открывается с иконкой и без строки браузера. Это самый простой способ поиграть на iPhone.
+
 **Windows:** дважды кликни `play.cmd` в папке игры. Скрипт сам поставит Node.js через winget, если его нет, при первом запуске установит пакеты, запустит локальный сервер и откроет игру в браузере. Чтобы выключить игру, закрой окно скрипта.
 
 **Любая система** с Node.js `^22.12.0 || >=24.0.0` — одна команда, она тоже ставит пакеты и открывает браузер:
@@ -58,7 +60,7 @@ npm start
 
 **Android** 7.0 и новее. Готовый `Nutcracker-and-the-Gift-Factory.apk` лежит в [последнем релизе](https://github.com/therealtrueunderground/christmas-game/releases/latest), его собирает GitHub Actions по тегу `v*`. Для локальной сборки нужны JDK 21 и Android SDK 36 с Build Tools 36.0.0. На телефоне приложение называется «Щелкунчик и фабрика подарков», если система на русском, и Nutcracker and the Gift Factory на других языках.
 
-**iPhone и iPad** с iOS 15 и новее. GitHub Actions собирает неподписанный `Nutcracker-and-the-Gift-Factory.ipa` на macOS по тегу `v*` и кладёт его в релиз. Apple запускает только подписанные приложения, поэтому `.ipa` ставится через [Sideloadly](https://sideloadly.io) с Windows или macOS: подключи iPhone кабелем, войди своим Apple ID, и Sideloadly подпишет и установит игру. С бесплатным Apple ID приложение работает 7 дней, потом его надо поставить заново. Перед первым запуском включи на iPhone «Режим разработчика» (Настройки → Конфиденциальность и безопасность) и разреши свой Apple ID в «Настройки → Основные → VPN и управление устройством». Локально iOS-проект обновляет `npm run ios:sync`, а собрать его можно только в Xcode на Mac.
+**iPhone и iPad** с iOS 15 и новее, отдельным приложением. GitHub Actions собирает неподписанный `Nutcracker-and-the-Gift-Factory.ipa` на macOS по тегу `v*` и кладёт его в релиз. Apple запускает только подписанные приложения, поэтому `.ipa` ставится через [Sideloadly](https://sideloadly.io) с Windows или macOS: подключи iPhone кабелем, войди своим Apple ID, и Sideloadly подпишет и установит игру. С бесплатным Apple ID приложение работает 7 дней, потом его надо поставить заново. Перед первым запуском включи на iPhone «Режим разработчика» (Настройки → Конфиденциальность и безопасность) и разреши свой Apple ID в «Настройки → Основные → VPN и управление устройством». Локально iOS-проект обновляет `npm run ios:sync`, а собрать его можно только в Xcode на Mac.
 
 ## Чьё это всё
 

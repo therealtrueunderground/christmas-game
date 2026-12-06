@@ -4,7 +4,7 @@ import { kk } from './kk';
 import { ru, type StringKey } from './ru';
 
 /** Words that are spelled the same in Kazakh and Russian. */
-const SAME_AS_RUSSIAN: readonly StringKey[] = ['settings.music', 'hud.combo'];
+const SAME_AS_RUSSIAN: readonly StringKey[] = ['game.shortTitle', 'settings.music', 'hud.combo'];
 
 const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort();
 

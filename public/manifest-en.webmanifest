@@ -1,0 +1,27 @@
+{
+  "id": "./",
+  "name": "Nutcracker and the Gift Factory",
+  "short_name": "Nutcracker",
+  "description": "Roll snow, knock down mice, hand out gifts — and beat the Mouse King.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#1d1426",
+  "theme_color": "#1d1426",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
