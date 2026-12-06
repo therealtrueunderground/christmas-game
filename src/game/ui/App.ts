@@ -648,7 +648,7 @@ export class App {
     element('result-title').textContent = t(title);
     element('result-detail').textContent = t(detail);
     element('result-stars').innerHTML = world.mode.kind === 'campaign' ? starString(stars) : '';
-    element('result-stats').innerHTML = stats.map(([key, value]) => `<dt>${t(key)}</dt><dd>${value}</dd>`).join('');
+    element('result-stats').innerHTML = stats.map(([key, value]) => `<div><dt>${t(key)}</dt><dd>${value}</dd></div>`).join('');
     element('result-record').textContent = record;
     element('result-next').hidden = !(won && this.nextLevel());
     const campaign = world.mode.kind === 'campaign';
