@@ -12,6 +12,7 @@ const IMAGES = {
   'view-dawn': 'env/view_dawn.png',
   garland: 'env/garland_front.png',
   'window-snow': 'env/window_snow_front.png',
+  'thanks-card': 'ui/thanks_card.png',
   'drive-running': 'props/drive_normal.png',
   'drive-hot': 'props/drive_hot.png',
   'drive-cooled': 'props/drive_frozen.png',
@@ -58,6 +59,10 @@ const SHEETS = {
   'ballerina-walk': ['chars/ballerina_walk.png', 160],
   'ballerina-actions': ['chars/ballerina_actions.png', 160],
   'ballerina-push': ['chars/ballerina_push.png', 160],
+  'nutcracker-emotions': ['chars/nutcracker_emotions.png', 160],
+  'ballerina-emotions': ['chars/ballerina_emotions.png', 160],
+  'ayaz-sleigh': ['chars/ayaz_sleigh.png', 384, 156],
+  'ayaz-sleigh-far': ['chars/ayaz_sleigh_far.png', 192, 81],
   thief: ['chars/mouse_thief.png', 96],
   saboteur: ['chars/mouse_saboteur.png', 96],
   king: ['chars/mouse_king.png', 224],
@@ -123,6 +128,11 @@ export function createAnimations(scene: Phaser.Scene) {
   make('nutcracker-walk', 'nutcracker-walk', [0, 1, 2, 3], 10);
   make('ballerina-walk', 'ballerina-walk', [0, 1, 2, 3], 10);
   make('ballerina-push', 'ballerina-push', [0, 1, 2, 3], 8);
+  // Frames 0 and 1 of the emotion sheets are the two cheering poses.
+  make('nutcracker-joy', 'nutcracker-emotions', [0, 1], 4);
+  make('ballerina-joy', 'ballerina-emotions', [0, 1], 4);
+  make('ayaz-sleigh', 'ayaz-sleigh', [0, 1, 2, 3], 8);
+  make('ayaz-sleigh-far', 'ayaz-sleigh-far', [0, 1, 2, 3], 8);
   make('nutcracker-push', 'nutcracker-push', [0, 1, 2, 3], 8);
   make('thief-run', 'thief', [FRAME.thief.runA, FRAME.thief.runB], 10);
   make('saboteur-step', 'saboteur', [FRAME.saboteur.stepA, FRAME.saboteur.stepB], 8);

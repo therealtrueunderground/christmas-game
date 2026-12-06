@@ -7,7 +7,7 @@ import { BIG_BALL } from '../sim/snow';
 import type { Player, World } from '../sim/types';
 import type { StringKey } from '../i18n';
 
-export type Goal = { text: StringKey; at: Point | null; key: 'action' | 'snow' | null };
+export type Goal = { text: StringKey; at: Point | null; key: 'action' | 'snow' | null; values?: Record<string, number> };
 
 const PILE: Point = { x: SNOW_PILE.x, y: SNOW_PILE.y };
 
@@ -25,7 +25,8 @@ export function nextGoal(world: World, player: Player): Goal | null {
   if (player.stun || world.phase === 'ready' || world.phase === 'finale') return null;
   if (world.phase === 'loot') {
     const nearest = [...world.loot].sort((a, b) => distance(a, player) - distance(b, player))[0];
-    return nearest ? { text: 'goal.loot', at: nearest, key: null } : null;
+    // Instead of a hint, how many of the stolen gifts have reached Ayaz Ata.
+    return nearest ? { text: 'goal.loot', at: nearest, key: null, values: { n: world.lootTotal - world.loot.length, total: world.lootTotal } } : null;
   }
 
   const king = world.king;

@@ -88,7 +88,8 @@ export type World = {
   orders: Order[]; nextOrderAt: number; delivered: number; stolen: number; integrity: number;
   drive: Drive; balls: Ball[]; drifts: Drift[]; water: Water[]; ice: Ice[];
   mice: Mouse[]; nextThiefAt: number; nextSaboteurAt: number; king: King;
-  loot: Loot[]; score: number; combo: Combo; upgrades: UpgradeId[]; upgradeChoices: UpgradeId[]; modifiers: Modifiers;
+  /** How many stolen gifts lay on the floor when the King fell. */
+  loot: Loot[]; lootTotal: number; score: number; combo: Combo; upgrades: UpgradeId[]; upgradeChoices: UpgradeId[]; modifiers: Modifiers;
   tutorial: boolean;
 };
 

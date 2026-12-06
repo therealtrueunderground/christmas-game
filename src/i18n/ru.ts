@@ -208,8 +208,10 @@ export const ru = {
   'banner.go': 'Смена началась!',
   'banner.time-up': 'Время!',
   'banner.wave': 'Волна {wave}',
-  'banner.finale': 'Аяз Ата пришёл за подарками!',
+  'banner.finale': 'Аяз Ата пришёл! Успей собрать подарки для него!',
   'banner.new-year': 'С Новым годом!',
+  'finale.thanks': 'Спасибо за подарки!',
+  'finale.signature': '— Аяз Ата',
   'finale.skip': 'Пропустить',
 
   'goal.take-parts': 'Возьми детали из ящика',
@@ -234,7 +236,7 @@ export const ru = {
   'goal.throw-thief': 'Брось ком в мышь',
   'goal.king-trap': 'Брось ком Королю под ноги — сугроб его свалит',
   'goal.king-big': 'Король лежит! Большой ком в него',
-  'goal.loot': 'Собери игрушки, которые утащили мыши',
+  'goal.loot': 'Подарки: {n}/{total}',
   'goal.hands-full': 'Сначала отнеси то, что в руках',
 } as const;
 
