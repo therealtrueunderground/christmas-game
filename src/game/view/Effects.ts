@@ -1,5 +1,6 @@
 // Feedback for everything that happens: popups, particles, screen shake, hit-stop, sounds and HUD messages.
 import Phaser from 'phaser';
+import { PACK_BEATS } from '../../sim/factory';
 import type { Point } from '../../sim/geometry';
 import { isGold, type World, type WorldEvent } from '../../sim/types';
 import { t, type StringKey } from '../../i18n';
@@ -60,6 +61,16 @@ export class Effects {
 
   play(events: readonly WorldEvent[], world: World) {
     for (const event of events) this.handle(event, world);
+    this.metronome(world);
+  }
+
+  /** A soft tick on each beat still to be hit while wrapping, so the tempo can be heard, not only seen. */
+  private metronome(world: World) {
+    for (const player of world.players) {
+      const work = player.work;
+      if (work?.kind !== 'pack') continue;
+      if (world.tick - work.start === PACK_BEATS[work.beats]) this.audio.cue('beat-tick');
+    }
   }
 
   private handle(e: WorldEvent, world: World) {
@@ -93,10 +104,23 @@ export class Effects {
       case 'assemble-done': this.sparks.explode(4, at.x, at.y - 60); break;
       case 'pack-beat':
         this.audio.cue('pack', 1 + e.beat * .15);
-        if (e.perfect && e.beat > 1) this.popup(at, t('pop.perfect'), GOLD, 26);
+        if (e.beat === 1) break;
+        this.popup(at, t(e.perfect ? 'pop.perfect' : 'pop.good'), e.perfect ? GOLD : WHITE, e.perfect ? 28 : 24);
+        this.sparks.explode(e.perfect ? 8 : 3, at.x, at.y - 60);
         break;
-      case 'pack-miss': this.popup(at, t('pop.miss'), RED, 26); break;
-      case 'pack-done': this.sparks.explode(10, at.x, at.y - 60); if (e.points) this.points(at, e.points, e.combo); break;
+      case 'pack-miss':
+        if (e.reason === 'left') break;
+        this.popup(at, t(e.reason === 'early' ? 'pop.early' : 'pop.late'), RED, 26);
+        this.audio.cue('pack-miss');
+        break;
+      case 'pack-done': {
+        // Over the grade of the last press, which pops up at the same moment.
+        const above = { x: at.x, y: at.y - 55 };
+        this.sparks.explode(e.perfect ? 24 : 12, at.x, at.y - 60);
+        this.audio.cue('pack-done');
+        if (e.points) this.points(above, e.points, e.combo); else this.popup(above, t('pop.wrapped'), WHITE, 28);
+        break;
+      }
       case 'deliver':
         this.hall.celebrate(e.client);
         this.sparks.explode(isGold(e.toy) ? 30 : 12, at.x, at.y - 60);

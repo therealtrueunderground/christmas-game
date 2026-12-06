@@ -1,9 +1,10 @@
 // Sound. Recordings live in public/assets/audio/ (sources and licenses in README). The files are
 // already trimmed and levelled, so `gain` only balances them against each other. If a file is
-// missing, the sound falls back to a short synthesized placeholder built from `notes`.
+// missing, the sound falls back to a short synthesized placeholder built from `notes`. Sounds with
+// no `path` are always synthesized: small cues that need no recording.
 import { assetUrl } from './assets';
 
-type SoundSpec = { path: string; notes: readonly number[]; beat: number; gain: number; wave: OscillatorType; music?: true };
+type SoundSpec = { path?: string; notes: readonly number[]; beat: number; gain: number; wave: OscillatorType; music?: true };
 
 export const SOUNDS = {
   'music-workshop': { path: 'audio/music-workshop.mp3', notes: [262, 330, 392, 0, 349, 330, 294, 0, 262, 349, 392, 0, 330, 294, 262, 0], beat: .34, gain: 1, wave: 'sine', music: true },
@@ -14,6 +15,9 @@ export const SOUNDS = {
   steam: { path: 'audio/steam.mp3', notes: [730, 678, 590], beat: .095, gain: .7, wave: 'sine' },
   freeze: { path: 'audio/freeze.mp3', notes: [1320, 1760, 2093], beat: .05, gain: .8, wave: 'sine' },
   pack: { path: 'audio/pack.mp3', notes: [330, 440, 660], beat: .1, gain: .9, wave: 'sine' },
+  'beat-tick': { notes: [1568], beat: .04, gain: .7, wave: 'sine' },
+  'pack-miss': { notes: [150, 100], beat: .07, gain: 1, wave: 'triangle' },
+  'pack-done': { notes: [784, 988, 1319], beat: .06, gain: 1, wave: 'sine' },
   pickup: { path: 'audio/pickup.mp3', notes: [178, 120], beat: .041, gain: .7, wave: 'triangle' },
   deliver: { path: 'audio/deliver.mp3', notes: [390, 495, 580, 780], beat: .115, gain: 1, wave: 'triangle' },
   fail: { path: 'audio/fail.mp3', notes: [330, 262, 196], beat: .14, gain: .9, wave: 'triangle' },
@@ -109,10 +113,16 @@ export class GameAudio {
     if (cached) return cached;
     const context = this.context;
     if (!context) return Promise.reject(new Error('no audio'));
-    const result = fetch(assetUrl(SOUNDS[id].path))
+    const spec: SoundSpec = SOUNDS[id];
+    if (!spec.path) {
+      const synthesized = Promise.resolve(synthesize(context, spec));
+      this.clips.set(id, synthesized);
+      return synthesized;
+    }
+    const result = fetch(assetUrl(spec.path))
       .then(response => (response.ok ? response.arrayBuffer() : Promise.reject(new Error(response.statusText))))
       .then(data => context.decodeAudioData(data))
-      .catch(() => synthesize(context, SOUNDS[id]));
+      .catch(() => synthesize(context, spec));
     this.clips.set(id, result);
     return result;
   }

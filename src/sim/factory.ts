@@ -16,6 +16,14 @@ const PICK_REACH = 75;
 export const PACK_BEATS = [0, 36, 72] as const;
 export const BEAT_WINDOW = 11;
 export const PERFECT_WINDOW = 5;
+/**
+ * After an off-beat press the table ignores presses for a moment, and each press in that moment starts
+ * it over, so hammering the button never stumbles onto the beat. It is longer than the whole hit window.
+ */
+export const MISS_LOCK = 24;
+
+/** True while the table ignores presses after an off-beat one (see MISS_LOCK). */
+export const packLocked = (work: { missAt: number | null }, tick: number) => work.missAt !== null && tick - work.missAt < MISS_LOCK;
 
 const segments = BELT_PATH.slice(1).map((to, i) => ({ from: BELT_PATH[i]!, to, length: distance(BELT_PATH[i]!, to) }));
 export const BELT_LENGTH = segments.reduce((sum, s) => sum + s.length, 0);
@@ -143,7 +151,7 @@ export function useStation(world: World, player: Player, events: WorldEvent[]) {
       break;
     case 'pack':
       order.stage = 'packing'; player.carry = null;
-      player.work = { kind: 'pack', orderId: order.id, start: world.tick, beats: 1, perfect: true };
+      player.work = { kind: 'pack', orderId: order.id, start: world.tick, beats: 1, perfect: true, missAt: null };
       events.push({ kind: 'pack-beat', at, beat: 1, perfect: true, player: who });
       break;
     case 'pack-beat':
@@ -167,10 +175,16 @@ function packBeat(world: World, player: Player, order: Order, events: WorldEvent
   if (work?.kind !== 'pack') return;
   const beat = PACK_BEATS[work.beats];
   if (beat === undefined) return;
-  const error = Math.abs(world.tick - work.start - beat);
+  if (packLocked(work, world.tick)) {
+    work.missAt = world.tick;
+    return;
+  }
+  const offset = world.tick - work.start - beat;
+  const error = Math.abs(offset);
   if (error > BEAT_WINDOW) {
     work.perfect = false;
-    events.push({ kind: 'pack-miss', at: STATIONS.packTable, player: player.id });
+    work.missAt = world.tick;
+    events.push({ kind: 'pack-miss', at: STATIONS.packTable, player: player.id, reason: offset < 0 ? 'early' : 'late' });
     return;
   }
   work.beats++;
@@ -185,7 +199,7 @@ function packBeat(world: World, player: Player, order: Order, events: WorldEvent
   events.push({ kind: 'pack-done', at: STATIONS.packTable, perfect: work.perfect, player: player.id, points, combo });
 }
 
-/** Hands keep working between presses: hammering finishes by itself, a missed rhythm gives up. */
+/** Hands keep working between presses: hammering finishes by itself, a beat let pass gives up the wrapping. */
 export function tickWork(world: World, player: Player, events: WorldEvent[]) {
   const work = player.work;
   if (!work) return;
@@ -199,10 +213,11 @@ export function tickWork(world: World, player: Player, events: WorldEvent[]) {
     events.push({ kind: 'assemble-done', at: STATIONS.workbench, player: player.id });
     return;
   }
-  if (world.tick - work.start > PACK_BEATS[PACK_BEATS.length - 1]! + BEAT_WINDOW || !near(player, 'packTable')) {
+  const late = world.tick - work.start > (PACK_BEATS[work.beats] ?? 0) + BEAT_WINDOW;
+  if (late || !near(player, 'packTable')) {
     player.work = null;
     order.stage = 'table';
-    events.push({ kind: 'pack-miss', at: STATIONS.packTable, player: player.id });
+    events.push({ kind: 'pack-miss', at: STATIONS.packTable, player: player.id, reason: late ? 'late' : 'left' });
   }
 }
 

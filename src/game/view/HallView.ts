@@ -2,12 +2,12 @@
 import Phaser from 'phaser';
 import { CLIENT_SPOT, CUTOUTS, DRIVE, DRIVE_FOOT, LEVER, OPEN_WINDOW, STATIONS, WORLD, type CutoutId } from '../../config/hall';
 import type { Weather } from '../../config/modes';
-import { beltPoint, mood, PACK_BEATS } from '../../sim/factory';
+import { beltPoint, mood, PACK_BEATS, packLocked } from '../../sim/factory';
 import type { ClientId, Loot, Order, World } from '../../sim/types';
 import { COOLED_TICKS } from '../../sim/world';
 import { angryClientKey, clientKey, cutoutKey, FRAME, toyKey } from '../assets';
 import { DEPTH, Pool, standing } from './layers';
-import { packHop } from './packHop';
+import { hitStretch, missWobble, packHop, packRing, RING_MIN, type RingTone } from './packHop';
 
 /**
  * Where a toy sits on the packing table and on the workbench (measured on the picture). The table
@@ -30,6 +30,16 @@ const ON_FLOOR_SCALE = .85;
 const ON_TABLE_SCALE = .55;
 const bob = (now: number) => Math.sin(now / 150) * 4;
 
+/** How the gift being wrapped looks this frame (see measurePacking). */
+type PackFeel = { lift: number; squash: number; stretch: number; dx: number; beats: number; until: number; locked: boolean };
+
+/** The gift's middle sits this far above the spot it stands on (toys are drawn from .85 of their height). */
+const TOY_MIDDLE = 96 * ON_TABLE_SCALE * .35;
+/** Wrapping paper climbs over the toy: after the second beat it covers this much of the box picture. */
+const PAPER_COVER = .55;
+const RING_COLOR: Record<RingTone, number> = { wait: 0xffffff, hit: 0xffffff, perfect: 0xffd45a, locked: 0xff7a6a };
+const RING_WIDTH: Record<RingTone, number> = { wait: 3, hit: 5, perfect: 6, locked: 3 };
+
 const VIEW_FOR: Record<Weather, string> = { dusk: 'view-dusk', night: 'view-night', blizzard: 'view-night' };
 
 export class HallView {
@@ -42,7 +52,11 @@ export class HallView {
   private readonly toys: Pool<Order, Phaser.GameObjects.Image>;
   private readonly loot: Pool<Loot, Phaser.GameObjects.Image>;
   private happy: { client: ClientId; until: number } | null = null;
-  private readonly hops = new Map<number, ReturnType<typeof packHop>>();
+  private readonly packing = new Map<number, PackFeel>();
+  /** When each gift being wrapped last moved on a beat, to stretch it on the hit. */
+  private readonly lastHits = new Map<number, { beats: number; tick: number }>();
+  private readonly paper: Pool<Order, Phaser.GameObjects.Image>;
+  private readonly rhythm: Phaser.GameObjects.Graphics;
 
   constructor(private readonly scene: Phaser.Scene, world: World) {
     const weather = world.stage.weather;
@@ -72,8 +86,14 @@ export class HallView {
 
     this.toys = new Pool(
       order => scene.add.image(0, 0, toyKey(order.toy)).setOrigin(.5, .85),
-      (image, order) => this.placeToy(image, order, this.hops.get(order.id)),
+      (image, order) => this.placeToy(image, order, this.packing.get(order.id)),
     );
+    // Wrapping paper over the toy on the table, and the ring and dots that show the packing rhythm.
+    this.paper = new Pool(
+      () => scene.add.image(0, 0, 'gift').setOrigin(.5, .85).setCrop(0, 96 * (1 - PAPER_COVER), 96, 96 * PAPER_COVER),
+      (image, order) => this.placePaper(image, order, this.packing.get(order.id)),
+    );
+    this.rhythm = scene.add.graphics().setDepth(DEPTH.lamplight + 1);
     // Toys the mice drop when the King falls, waiting on the floor to be picked up.
     this.loot = new Pool(
       item => scene.add.image(item.x, item.y, toyKey(item.toy)).setOrigin(.5, .85).setScale(ON_FLOOR_SCALE).setDepth(standing(item.y) + 40),
@@ -116,7 +136,7 @@ export class HallView {
     }
   }
 
-  private placeToy(image: Phaser.GameObjects.Image, order: Order, hop?: ReturnType<typeof packHop>) {
+  private placeToy(image: Phaser.GameObjects.Image, order: Order, feel?: PackFeel) {
     const visible = order.stage === 'belt' || order.stage === 'bench' || order.stage === 'table' || order.stage === 'packing' || order.stage === 'floor';
     image.setVisible(visible);
     if (!visible) return;
@@ -125,15 +145,28 @@ export class HallView {
       : order.stage === 'floor' && order.at ? order.at
       : ON_TABLE;
     image.setTexture(order.stage === 'bench' ? 'parts' : toyKey(order.toy));
-    const offsetY = order.stage === 'floor' ? bob(this.scene.time.now) : -(hop?.lift ?? 0);
-    image.setPosition(spot.x, spot.y + offsetY);
+    const offsetY = order.stage === 'floor' ? bob(this.scene.time.now) : -(feel?.lift ?? 0);
+    image.setPosition(spot.x + (feel?.dx ?? 0), spot.y + offsetY);
     const scale = order.stage === 'belt' ? .6 : order.stage === 'floor' ? ON_FLOOR_SCALE : ON_TABLE_SCALE;
-    const squash = hop?.squash ?? 0;
-    image.setScale(scale * (1 + squash), scale * (1 - squash));
+    this.squashed(image, scale, feel);
     image.setDepth(order.stage === 'belt' ? DEPTH.floorDecal + 5
       : order.stage === 'floor' ? standing(spot.y) + 40
       : order.stage === 'bench' ? ON_BENCH_DEPTH
       : ON_TABLE_DEPTH);
+  }
+
+  private squashed(image: Phaser.GameObjects.Image, scale: number, feel?: PackFeel) {
+    const squash = feel?.squash ?? 0;
+    const stretch = feel?.stretch ?? 0;
+    image.setScale(scale * (1 + squash - stretch * .5), scale * (1 - squash + stretch));
+  }
+
+  private placePaper(image: Phaser.GameObjects.Image, order: Order, feel?: PackFeel) {
+    const visible = order.stage === 'packing' && feel !== undefined && feel.beats >= 2;
+    image.setVisible(visible);
+    if (!visible) return;
+    image.setPosition(ON_TABLE.x + feel.dx, ON_TABLE.y - feel.lift).setDepth(ON_TABLE_DEPTH + .5);
+    this.squashed(image, ON_TABLE_SCALE, feel);
   }
 
   /** Shows the client who just got a gift, smiling, for a moment. */
@@ -146,11 +179,12 @@ export class HallView {
   }
 
   /**
-   * The gift being wrapped hops on each beat the player has to hit (packHop), timed by simulation
-   * ticks so it stays in step through pause and hit-stop.
+   * How the gift being wrapped moves: it hops on each beat the player has to hit (packHop), stretches
+   * on a hit and shakes after an off-beat press. All of it is timed by simulation ticks, so it stays
+   * in step through pause and hit-stop.
    */
-  private measureHops(world: World) {
-    this.hops.clear();
+  private measurePacking(world: World) {
+    this.packing.clear();
     for (const player of world.players) {
       const work = player.work;
       if (work?.kind !== 'pack') continue;
@@ -161,14 +195,52 @@ export class HallView {
       // A press on the beat moves on to the next beat at once; let the hop that was just hit land.
       const previous = PACK_BEATS[work.beats - 1];
       if (work.beats > 1 && previous !== undefined && !hop.lift && !hop.squash) hop = packHop(previous - elapsed);
-      this.hops.set(work.orderId, hop);
+      const last = this.lastHits.get(work.orderId);
+      if (!last || last.beats !== work.beats) this.lastHits.set(work.orderId, { beats: work.beats, tick: world.tick });
+      const hitAt = this.lastHits.get(work.orderId)?.tick ?? world.tick;
+      this.packing.set(work.orderId, {
+        ...hop,
+        stretch: work.beats > 1 ? hitStretch(world.tick - hitAt) : 0,
+        dx: work.missAt === null ? 0 : missWobble(world.tick - work.missAt),
+        beats: work.beats,
+        until: beat - elapsed,
+        locked: packLocked(work, world.tick),
+      });
+    }
+    for (const id of this.lastHits.keys()) if (!this.packing.has(id)) this.lastHits.delete(id);
+  }
+
+  /** The ring closing on the gift toward the next beat, and a dot for each beat already hit. */
+  private drawRhythm() {
+    const g = this.rhythm.clear();
+    for (const feel of this.packing.values()) {
+      const x = ON_TABLE.x + feel.dx;
+      const y = ON_TABLE.y - TOY_MIDDLE;
+      const ring = packRing(feel.until, feel.locked);
+      if (ring) {
+        for (let i = 0; i < 12; i++) {
+          const angle = i / 12 * Math.PI * 2;
+          g.fillStyle(0xffffff, .8 * ring.alpha).fillCircle(x + Math.cos(angle) * RING_MIN, y + Math.sin(angle) * RING_MIN, 2.5);
+        }
+        g.lineStyle(RING_WIDTH[ring.tone] + 4, 0x2a1622, .5 * ring.alpha).strokeCircle(x, y, ring.radius);
+        g.lineStyle(RING_WIDTH[ring.tone], RING_COLOR[ring.tone], ring.alpha).strokeCircle(x, y, ring.radius);
+      }
+      for (let i = 0; i < PACK_BEATS.length; i++) {
+        const dotX = ON_TABLE.x + (i - 1) * 18;
+        const dotY = ON_TABLE.y + 16;
+        g.fillStyle(0x2a1622, .7).fillCircle(dotX, dotY, 7);
+        if (i < feel.beats) g.fillStyle(0xffd45a, 1).fillCircle(dotX, dotY, 5);
+        else g.lineStyle(2, 0xffffff, .8).strokeCircle(dotX, dotY, 4);
+      }
     }
   }
 
   sync(world: World) {
     const now = this.scene.time.now;
-    this.measureHops(world);
+    this.measurePacking(world);
     this.toys.sync(world.orders);
+    this.paper.sync(world.orders);
+    this.drawRhythm();
     this.loot.sync(world.loot);
 
     // The client at the issue window: whoever has waited longest, or the one just served.
