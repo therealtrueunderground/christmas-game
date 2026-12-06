@@ -141,3 +141,20 @@ test('a big snowball rolls on through a line of mice and says so', () => {
   const hits = events.filter(e => e.kind === 'hit-mouse');
   expect(hits.map(e => e.kind === 'hit-mouse' && [e.mice, e.big])).toEqual([[1, true], [2, true]]);
 });
+
+test('the King comes after a player on the far side of the belt instead of pulling the lever forever', () => {
+  const world = startedWorld({ mode: { kind: 'campaign', level: 'mouse-king' } });
+  // Up by the snow pile: the belt lies between this spot and the lever.
+  place(world, { x: 919, y: 600 });
+  summonKing(world, []);
+  let longestCharge = 0;
+  let levers = 0;
+  for (let t = 0; t < 60 * 30; t++) {
+    const events = run(world, 1);
+    levers += events.filter(e => e.kind === 'king-lever').length;
+    if (world.king.phase === 'charge') longestCharge = Math.max(longestCharge, Math.hypot(world.king.dashTo.x - world.king.dashFrom.x, world.king.dashTo.y - world.king.dashFrom.y));
+    place(world, { x: 919, y: 600 });
+  }
+  expect(longestCharge).toBeGreaterThan(200);
+  expect(levers).toBeLessThan(5);
+});

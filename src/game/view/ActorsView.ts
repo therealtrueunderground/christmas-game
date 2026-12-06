@@ -198,7 +198,7 @@ export class ActorsView {
       case 'enter':
         this.king.stop().setTexture('king', FRAME.king.walkA).setAlpha(Math.min(1, .2 + 1 - king.timer / TIMING.enter));
         break;
-      case 'stalk': case 'recover':
+      case 'stalk': case 'hunt': case 'recover':
         this.king.play('king-walk', true);
         break;
       case 'lever':

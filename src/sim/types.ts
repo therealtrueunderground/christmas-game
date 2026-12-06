@@ -64,7 +64,7 @@ export type Mouse = Point & {
   vx: number; vy: number; facing: -1 | 1;
 };
 
-export type KingPhase = 'away' | 'enter' | 'stalk' | 'lever' | 'aim' | 'charge' | 'stunned' | 'recover' | 'defeated';
+export type KingPhase = 'away' | 'enter' | 'stalk' | 'lever' | 'hunt' | 'aim' | 'charge' | 'stunned' | 'recover' | 'defeated';
 export type King = Point & {
   phase: KingPhase; timer: number; hits: number; maxHits: number; facing: -1 | 1;
   path: Point[]; repath: number; dashFrom: Point; dashTo: Point; tagged: boolean; arrived: boolean;

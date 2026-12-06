@@ -1,4 +1,5 @@
-﻿// The Mouse King. He pulls the drive lever, then charges the nearest Nutcracker.
+﻿// The Mouse King. He pulls the drive lever, then hunts the nearest Nutcracker until nothing stands
+// between them, and charges.
 // A charge that runs into a drift or onto ice knocks him down; only a big snowball hurts him while he is down.
 import { BELT_SOLIDS, DRIVE, FLOOR, FURNITURE, LEVER, THRONE } from '../config/hall';
 import { add, distance, firstContact, overlaps, scale, slid, sub, unit, type Point } from './geometry';
@@ -19,6 +20,8 @@ export const TIMING = {
   enter: seconds(2),
   stalk: seconds(6),
   lever: seconds(1.25),
+  /** The longest he walks after a player before charging anyway. */
+  hunt: seconds(8),
   aim: seconds(1.2),
   stunned: seconds(3),
   recover: seconds(.8),
@@ -64,8 +67,17 @@ export function tickKing(world: World, events: WorldEvent[]) {
         events.push({ kind: 'overheat', at: DRIVE });
       }
       summonMouse(world, 'thief', events);
-      aim(world, king, events);
+      set(king, 'hunt', TIMING.hunt);
+      king.path = []; king.repath = 0;
       return;
+    case 'hunt': {
+      // He cannot cross the belt, so a charge at a player on the other side of it would stop dead. He walks
+      // round (over the bridge) until he has a clear run at the nearest player, then charges.
+      const target = nearestPlayer(world, king);
+      if (clearRun(king, target) || !king.timer) return aim(world, king, events);
+      walk(world, king, target, events);
+      return;
+    }
     case 'aim':
       if (!king.timer) { set(king, 'charge'); king.tagged = false; }
       return;
@@ -95,6 +107,15 @@ function walk(world: World, king: King, goal: Point, events: WorldEvent[]) {
   if (result.hit && distance(before, king) < WALK / 2) king.repath = 0;
   else if (distance(king, next) < 1) king.path.shift();
   if (king.timer % STEP_EVERY === 0) events.push({ kind: 'king-step', at: { x: king.x, y: king.y } });
+}
+
+/** Whether a charge at `target` would get there: close enough, and no furniture or belt in the way. */
+function clearRun(king: King, target: Point) {
+  const gap = sub(target, king);
+  const length = Math.hypot(gap.x, gap.y);
+  if (length > DASH_RANGE) return false;
+  const wall = firstContact(king, gap, KING_RADIUS, FLOOR, solids);
+  return !wall || wall.fraction * length >= length - KING_RADIUS - 30;
 }
 
 function aim(world: World, king: King, events: WorldEvent[]) {
