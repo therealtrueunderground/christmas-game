@@ -4,6 +4,8 @@ import { FLOOR } from '../config/hall';
 import { firstContact, overlaps, sub, type Circle, type Point, type Shape } from './geometry';
 
 const CELL = 24;
+/** Cells this close to an obstacle count as blocked, so no waypoint lies exactly on its edge. */
+const MARGIN = 1;
 
 export type NavGrid = Readonly<{ cols: number; rows: number; radius: number; solids: readonly Shape[]; blocked: Uint8Array }>;
 
@@ -22,7 +24,7 @@ export function buildGrid(radius: number, solids: readonly Shape[]): NavGrid {
   const grid = { cols, rows, radius, solids, blocked: new Uint8Array(cols * rows) };
   for (let i = 0; i < cols * rows; i++) {
     const p = center(grid, i);
-    if (!insideFloor(p, radius) || solids.some(s => overlaps(p, radius, s))) grid.blocked[i] = 1;
+    if (!insideFloor(p, radius + MARGIN) || solids.some(s => overlaps(p, radius + MARGIN, s))) grid.blocked[i] = 1;
   }
   return grid;
 }
@@ -66,12 +68,12 @@ export function findPath(grid: NavGrid, from: Point, to: Point, extra: readonly 
   if (lineIsClear(grid, from, to, extra)) return [to];
   const dynamic = new Uint8Array(grid.blocked.length);
   for (const c of extra) {
-    const reach = c.radius + grid.radius;
+    const reach = c.radius + grid.radius + MARGIN;
     const lo = cellOf(grid, { x: c.x - reach, y: c.y - reach }), hi = cellOf(grid, { x: c.x + reach, y: c.y + reach });
     for (let y = Math.floor(lo / grid.cols); y <= Math.floor(hi / grid.cols); y++) {
       for (let x = lo % grid.cols; x <= hi % grid.cols; x++) {
         const i = y * grid.cols + x;
-        if (overlaps(center(grid, i), grid.radius, c)) dynamic[i] = 1;
+        if (overlaps(center(grid, i), grid.radius + MARGIN, c)) dynamic[i] = 1;
       }
     }
   }
@@ -98,6 +100,8 @@ export function findPath(grid: NavGrid, from: Point, to: Point, extra: readonly 
     for (const n of neighbours(grid, i)) {
       if (blocked(n)) continue;
       const diagonal = n % grid.cols !== i % grid.cols && Math.floor(n / grid.cols) !== Math.floor(i / grid.cols);
+      // A diagonal step between two blocked cells would clip the corner of whatever blocks them.
+      if (diagonal && (blocked(Math.floor(i / grid.cols) * grid.cols + n % grid.cols) || blocked(Math.floor(n / grid.cols) * grid.cols + i % grid.cols))) continue;
       const step = cost[i]! + (diagonal ? CELL * Math.SQRT2 : CELL);
       if (step >= cost[n]!) continue;
       cost[n] = step; came[n] = i;
@@ -108,6 +112,9 @@ export function findPath(grid: NavGrid, from: Point, to: Point, extra: readonly 
 
   const cells: Point[] = [];
   for (let i = goal; i !== -1 && i !== start; i = came[i]!) cells.push(center(grid, i));
+  // From a spot pressed against furniture the next cell may be out of straight reach: step to the middle of the own cell first.
+  const first = cells[cells.length - 1];
+  if (first && !lineIsClear(grid, from, first, extra)) cells.push(center(grid, start));
   cells.reverse();
   if (!blocked(cellOf(grid, to))) cells.push(to);
 

@@ -2,7 +2,7 @@
 // for a hole; a saboteur heats the drive until the belt stops. Snowballs stun them,
 // drifts block their way, water slows them and ice makes them slide.
 import { DRIVE, FLOOR, FURNITURE, MOUSE_HOLES } from '../config/hall';
-import { distance, moved, scale, sub, unit, type Point } from './geometry';
+import { distance, moved, overlaps, scale, slid, sub, unit, type Circle, type Point } from './geometry';
 import { buildGrid, findPath } from './nav';
 import { pick } from './random';
 import { beltPoint } from './factory';
@@ -20,6 +20,8 @@ export const EMERGE_TICKS = 24;
 const STUN_TICKS = 90;
 const SLIP_TICKS = 40;
 const GRAB_REACH = 38;
+/** How close to its hole a fleeing mouse has to get to dive in. */
+const HIDE_REACH = 20;
 const REPATH_TICKS = 30;
 const SABOTAGE_SECONDS = 4;
 export const SABOTAGE_SPOT: Point = { x: DRIVE.x - 90, y: DRIVE.y + 30 };
@@ -75,9 +77,43 @@ function flee(mouse: Mouse) {
   mouse.path = []; mouse.repath = 0;
 }
 
+/**
+ * Drifts in a mouse's way. One that landed right on top of it does not count, so it can walk out
+ * of the snow instead of being stuck in it.
+ */
+const driftsAround = (world: World, mouse: Mouse): Circle[] =>
+  driftShapes(world).filter(drift => !overlaps(mouse, MOUSE_RADIUS, drift));
+
+/** A route that ends within `reach` of `goal`, or null when snow or furniture cut it off. */
+function routeTo(mouse: Mouse, goal: Point, drifts: readonly Circle[], reach: number) {
+  const route = findPath(grid, mouse, goal, drifts);
+  if (!route) return null;
+  const end = route[route.length - 1] ?? mouse;
+  return distance(end, goal) <= reach ? route : null;
+}
+
+/** A fleeing mouse whose hole is snowed in runs for the nearest one it can still reach. */
+function chooseHole(mouse: Mouse, drifts: readonly Circle[]) {
+  const holes = [...MOUSE_HOLES].sort((a, b) => distance(a, mouse) - distance(b, mouse));
+  for (const hole of holes) {
+    const route = routeTo(mouse, hole, drifts, HIDE_REACH);
+    if (route) return { hole, route };
+  }
+  return null;
+}
+
 function walk(world: World, mouse: Mouse, goal: Point, speed: number, out: WorldEvent[]) {
+  const drifts = driftsAround(world, mouse);
   if (--mouse.repath <= 0 || !mouse.path.length) {
-    mouse.path = findPath(grid, mouse, goal, driftShapes(world)) ?? [];
+    const fleeing = mouse.state === 'flee';
+    const found = fleeing ? chooseHole(mouse, drifts) : null;
+    if (found) mouse.home = found.hole;
+    const route = fleeing ? found?.route ?? null : routeTo(mouse, goal, drifts, GRAB_REACH);
+    // Snow cut the way to the toy or the drive: the raid is off.
+    if (!route && !fleeing) return flee(mouse);
+    const target = found?.hole ?? goal;
+    // An empty route means the goal is just past the nearest free cell (a toy under the workbench): go straight for it.
+    mouse.path = route ? (route.length ? route : [target]) : [];
     mouse.repath = REPATH_TICKS;
   }
   const next = mouse.path[0];
@@ -86,11 +122,12 @@ function walk(world: World, mouse: Mouse, goal: Point, speed: number, out: World
   const pace = surface === 'water' ? speed * .5 : speed;
   const gap = sub(next, mouse);
   const step = scale(unit(gap), Math.min(pace, distance(mouse, next)));
-  const result = moved(mouse, step, MOUSE_RADIUS, FLOOR, [...solids, ...driftShapes(world)]);
+  const before = { x: mouse.x, y: mouse.y };
+  const result = slid(mouse, step, MOUSE_RADIUS, FLOOR, [...solids, ...drifts]);
   mouse.x = result.pos.x; mouse.y = result.pos.y;
   mouse.vx = step.x; mouse.vy = step.y;
   if (Math.abs(step.x) > .1) mouse.facing = step.x < 0 ? -1 : 1;
-  if (result.hit) mouse.repath = 0;
+  if (result.hit && distance(before, mouse) < pace / 2) mouse.repath = Math.min(mouse.repath, 6);
   else if (distance(mouse, next) < 1) mouse.path.shift();
   if (surface === 'ice' && Math.hypot(step.x, step.y) > .5) {
     mouse.state = 'slip';
@@ -111,7 +148,7 @@ function tickMouse(world: World, mouse: Mouse, out: WorldEvent[]) {
       if (--mouse.timer <= 0) mouse.state = 'run';
       return;
     case 'stun': case 'slip': {
-      const result = moved(mouse, { x: mouse.vx, y: mouse.vy }, MOUSE_RADIUS, FLOOR, [...solids, ...driftShapes(world)]);
+      const result = moved(mouse, { x: mouse.vx, y: mouse.vy }, MOUSE_RADIUS, FLOOR, [...solids, ...driftsAround(world, mouse)]);
       mouse.x = result.pos.x; mouse.y = result.pos.y;
       const drag = mouse.state === 'slip' ? .97 : .8;
       mouse.vx = result.hit ? 0 : mouse.vx * drag; mouse.vy = result.hit ? 0 : mouse.vy * drag;
@@ -135,7 +172,7 @@ function tickMouse(world: World, mouse: Mouse, out: WorldEvent[]) {
       return;
     case 'flee':
       walk(world, mouse, mouse.home, mouse.carrying === null ? SPEED[mouse.role] : CARRY_SPEED, out);
-      if (mouse.state === 'flee' && distance(mouse, mouse.home) < 20) hide(world, mouse, out);
+      if (mouse.state === 'flee' && distance(mouse, mouse.home) < HIDE_REACH) hide(world, mouse, out);
       return;
     case 'hide':
       return;

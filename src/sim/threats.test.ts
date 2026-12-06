@@ -101,6 +101,35 @@ test('mice find a way around furniture', () => {
   expect(path![path!.length - 1]).toEqual(to);
 });
 
+test('a thief pressed against a shelf corner still gets round it', () => {
+  const world = startedWorld();
+  run(world, 61);
+  const order = world.orders[0]!;
+  order.stage = 'table';
+  // Right under the bottom shelf, where the shortest way used to clip its corner and hold the mouse there.
+  addMouse(world, { x: 1560.3, y: 985 }, { role: 'thief', state: 'run' });
+  run(world, 600);
+  expect(order.stage).not.toBe('table');
+});
+
+test('a drift landing on a fleeing mouse does not trap it', () => {
+  const world = startedWorld();
+  // Found by a stress run: the mouse sat just inside the edge of the snow and could not take a step.
+  const mouse = addMouse(world, { x: 1467.8, y: 1126.6 }, { role: 'thief', state: 'flee', home: { x: 1600, y: 1238 } });
+  world.drifts.push({ id: ++world.serial, x: 1526, y: 1127, radius: 43, age: 0, life: 9999 });
+  run(world, 60 * 5);
+  expect(world.mice).not.toContain(mouse);
+});
+
+test('a mouse whose hole is snowed in runs for another one', () => {
+  const world = startedWorld();
+  const mouse = addMouse(world, { x: 1700, y: 1200 }, { role: 'thief', state: 'flee', home: { x: 1600, y: 1238 } });
+  world.drifts.push({ id: ++world.serial, x: 1600, y: 1230, radius: 45, age: 0, life: 9999 });
+  run(world, 60 * 10);
+  expect(world.mice).not.toContain(mouse);
+  expect(mouse.home).not.toEqual({ x: 1600, y: 1238 });
+});
+
 test('a big snowball rolls on through a line of mice and says so', () => {
   const world = startedWorld();
   addMouse(world, { x: 1000, y: 774 }, { role: 'thief', state: 'run' });

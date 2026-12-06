@@ -26,13 +26,15 @@ const box = (x: number, y: number, w: number, h: number): Box => ({ left: x, top
  * Boxes are the part standing on the floor, not the whole picture: in a 3/4 view you can walk
  * behind the top of a tall thing (the view draws a cropped copy over you, see HallView).
  * Ours: the shelves and the boiler were narrowed to their footprint so the corridors painted
- * between them are walkable (with the full-picture boxes the issue window was cut off).
+ * between them are walkable (with the full-picture boxes the issue window was cut off). The same
+ * for the workbench and the packing table: only the floor under their legs blocks, so there is
+ * room to walk behind them along the back wall.
  */
 export const FURNITURE = {
   counter: box(1620, 375, 205, 70),
   crate: box(125, 525, 163, 119),
-  workbench: box(319, 475, 256, 163),
-  packTable: box(1356, 475, 269, 169),
+  workbench: box(319, 545, 256, 93),
+  packTable: box(1356, 555, 269, 89),
   shelfTop: box(1572, 740, 247, 66),
   shelfBottom: box(1572, 890, 250, 79),
   boiler: box(1031, 1000, 282, 156),
