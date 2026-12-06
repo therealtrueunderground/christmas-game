@@ -5,7 +5,8 @@ import type { King, Mouse, Player, World } from '../../sim/types';
 import { FRAME, toyKey } from '../assets';
 import { TIMING } from '../../sim/king';
 import { EMERGE_TICKS } from '../../sim/mice';
-import { DEPTH, FONT, PLAYER_CSS, Pool, standing } from './layers';
+import { CROWN_KEY, measureHeadTops, type HeadTops } from './crown';
+import { DEPTH, FONT, PLAYER_CSS, Pool, standing, type Looks } from './layers';
 import { playerPose } from './pose';
 
 /** Characters are drawn a bit larger than the pack's 1:1 so the heroes read well next to the furniture. */
@@ -23,7 +24,14 @@ const LUNGE_FEET = .39;
 const CARRY_HEIGHT = 200;
 const KING_FADE_MS = 600;
 
-type PlayerSprites = { body: Phaser.GameObjects.Sprite; shadow: Phaser.GameObjects.Ellipse; item: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text | null; facing: -1 | 1 };
+type PlayerSprites = {
+  body: Phaser.GameObjects.Sprite; shadow: Phaser.GameObjects.Ellipse; item: Phaser.GameObjects.Image;
+  crown: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text | null; facing: -1 | 1;
+};
+/** The crown sits this far below the top of the plume, on the shako itself (frame pixels). */
+const CROWN_DROP = 22;
+/** Sheets are drawn from 95% of their height (see the sprites' origin). */
+const FRAME_SIZE = 160;
 type MouseSprites = { body: Phaser.GameObjects.Sprite; shadow: Phaser.GameObjects.Ellipse; loot: Phaser.GameObjects.Image };
 
 export class ActorsView {
@@ -36,19 +44,22 @@ export class ActorsView {
   private readonly dizzy: Phaser.GameObjects.Particles.ParticleEmitter;
   private world: World;
   private kingLeftAt: number | null = null;
+  private readonly headTops: HeadTops;
 
-  constructor(private readonly scene: Phaser.Scene, world: World) {
+  constructor(private readonly scene: Phaser.Scene, world: World, private readonly looks: () => Looks) {
     this.world = world;
     const coop = world.players.length > 1;
     this.players = world.players.map(player => ({
       shadow: scene.add.ellipse(0, 0, 80, 26, 0x000000, .28),
       body: scene.add.sprite(player.x, player.y, SKINS[player.id]!.idle).setOrigin(.5, .95).setScale(SCALE),
       item: scene.add.image(0, 0, 'gift').setScale(.55).setVisible(false),
+      crown: scene.add.image(0, 0, CROWN_KEY).setOrigin(.5, 1).setScale(SCALE).setVisible(false),
       label: coop ? scene.add.text(0, 0, `P${player.id + 1}`, { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: '#ffffff',
         stroke: PLAYER_CSS[player.id], strokeThickness: 6 }).setOrigin(.5, 1) : null,
       facing: 1,
     }));
 
+    this.headTops = measureHeadTops(scene, SKINS.flatMap(skin => [skin.idle, skin.walk, skin.actions, ...(skin.push ? [skin.push] : [])]));
     this.mice = new Pool(mouse => this.createMouse(mouse), (container, mouse) => this.updateMouse(container, mouse));
 
     this.kingShadow = scene.add.ellipse(0, 0, 180, 48, 0x000000, .3).setVisible(false);
@@ -88,6 +99,7 @@ export class ActorsView {
       if (pose.bob) body.y -= Math.abs(Math.sin(this.scene.time.now / 70)) * 6;
     }
     shadow.setPosition(player.x, player.y).setDepth(standing(player.y) - 1);
+    this.placeCrown(s);
 
     const held = orderById(world, player.carry);
     item.setVisible(Boolean(held));
@@ -97,6 +109,17 @@ export class ActorsView {
         .setDepth(standing(player.y) + 1);
     }
     label?.setPosition(player.x, player.y - CARRY_HEIGHT - (held ? 40 : 0)).setDepth(DEPTH.popup - 1);
+  }
+
+  /** The trophy crown follows the top of the head in every frame, turned and tilted with the body. */
+  private placeCrown({ body, crown }: PlayerSprites) {
+    const top = this.looks().crown ? this.headTops.get(`${body.texture.key}:${body.frame.name}`) : undefined;
+    crown.setVisible(Boolean(top) && body.visible);
+    if (!top) return;
+    const side = body.flipX ? -1 : 1;
+    const local = new Phaser.Math.Vector2((top.x - FRAME_SIZE / 2) * side * SCALE, (top.y + CROWN_DROP - FRAME_SIZE * .95) * SCALE)
+      .rotate(body.rotation);
+    crown.setPosition(body.x + local.x, body.y + local.y).setRotation(body.rotation).setFlipX(body.flipX).setDepth(body.depth + .5);
   }
 
   // ---- Mice ------------------------------------------------------------------

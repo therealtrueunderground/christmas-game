@@ -129,3 +129,15 @@ test('a mouse whose hole is snowed in runs for another one', () => {
   expect(world.mice).not.toContain(mouse);
   expect(mouse.home).not.toEqual({ x: 1600, y: 1238 });
 });
+
+test('a big snowball rolls on through a line of mice and says so', () => {
+  const world = startedWorld();
+  addMouse(world, { x: 1000, y: 774 }, { role: 'thief', state: 'run' });
+  addMouse(world, { x: 1150, y: 774 }, { role: 'thief', state: 'run' });
+  place(world, { x: 760, y: 760 });
+  world.players[0]!.charge = 40;
+  run(world, 1, { throwHeld: true });
+  const events = run(world, 40, { aim: { x: 1300, y: 760 } });
+  const hits = events.filter(e => e.kind === 'hit-mouse');
+  expect(hits.map(e => e.kind === 'hit-mouse' && [e.mice, e.big])).toEqual([[1, true], [2, true]]);
+});
